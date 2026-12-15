@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>statistics fixture</title>
+<script>
+    // 测试桩：/api/statistics/overview 返回用例放在 window.__overview 里的数据，其余请求一直挂起；每个用例从中文开始
+    window.fetch = url => String(url).indexOf('/api/statistics/overview') === 0
+        ? Promise.resolve({ ok: true, json: () => Promise.resolve(window.__overview) })
+        : new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取工作台用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/statistics.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/modules/statistics.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 下面照抄 dashboard.html 的工作台区块（改了 class 加 active，让它显示出来） -->
+<div id="statistics-section" class="content-section active">
+    <div class="section-header">
+        <div>
+            <h2 data-i18n="menu.statistics">工作台</h2>
+            <div class="section-subtitle" data-i18n="statistics.page.subtitle">待办、风险与近期流水线健康一览</div>
+        </div>
+        <button type="button" class="btn-secondary" onclick="typeof loadStatistics==='function'&&loadStatistics()" data-i18n="common.refresh">刷新</button>
+    </div>
+
+    <div class="overview-action-grid" id="overviewActionGrid">
+        <button type="button" class="overview-kpi" data-jump="tasks" id="kpiPendingApprovals" style="display:none;">
+            <div class="overview-kpi-label" data-i18n="statistics.kpi.pendingApprovals">我的待审批</div>
+            <div class="overview-kpi-value" id="statPendingApprovals">-</div>
+            <div class="overview-kpi-hint" data-i18n="statistics.kpi.pendingApprovalsHint">点击查看待审批</div>
+        </button>
+        <button type="button" class="overview-kpi" data-jump="pipeline" id="kpiRunningJobs">
+            <div class="overview-kpi-label" data-i18n="statistics.kpi.runningJobs">运行中流水线</div>
+            <div class="overview-kpi-value" id="statRunningJobs">-</div>
+            <div class="overview-kpi-hint">BUILDING / DEPLOYING</div>
+        </button>
+        <button type="button" class="overview-kpi" data-jump="pipeline" id="kpiTodayFailed">
+            <div class="overview-kpi-label" data-i18n="statistics.kpi.todayFailed">今日失败</div>
+            <div class="overview-kpi-value overview-kpi-danger" id="statTodayFailed">-</div>
+            <div class="overview-kpi-hint" id="statTodayHint"><span data-i18n="statistics.kpi.todayHintPlaceholder">今日构建 -</span></div>
+        </button>
+        <button type="button" class="overview-kpi" data-jump="nodes" id="kpiOfflineNodes">
+            <div class="overview-kpi-label" data-i18n="statistics.kpi.offlineNodes">离线节点</div>
+            <div class="overview-kpi-value" id="statOfflineNodes">-</div>
+            <div class="overview-kpi-hint" id="statNodesHint"><span data-i18n="statistics.kpi.nodesHintPlaceholder">节点健康</span></div>
+        </button>
+    </div>
+
+    <div class="overview-views" id="overviewViews" style="display:none;"></div>
+
+    <div class="stats-layout overview-secondary">
+        <div class="card">
+            <div class="card-title" data-i18n="statistics.card.buildTrend">近 7 日构建趋势</div>
+            <div id="overviewBuildTrend" class="overview-trend"><span data-i18n="common.loading">加载中...</span></div>
+        </div>
+        <div class="card" id="overviewDeployFunnelCard" style="display:none;">
+            <div class="card-title" data-i18n="statistics.card.deployFunnel">发布漏斗</div>
+            <div id="overviewDeployFunnel" class="overview-funnel"><span data-i18n="common.loading">加载中...</span></div>
+        </div>
+    </div>
+
+    <div class="stats-layout overview-secondary">
+        <div class="card">
+            <div class="card-title" data-i18n="statistics.card.running">运行中</div>
+            <div id="overviewRunningList" class="stats-list-empty"><span data-i18n="common.loading">加载中...</span></div>
+        </div>
+        <div class="card">
+            <div class="card-title" data-i18n="statistics.card.recentFailures">最近失败</div>
+            <div id="overviewFailureList" class="stats-list-empty"><span data-i18n="common.loading">加载中...</span></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

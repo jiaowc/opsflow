@@ -1,0 +1,78 @@
+# 构建两个镜像（程序镜像 opsflow、体验镜像 opsflow-allinone），由 ci.yml 调用，不单独运行。
+# - 选分支运行（或非 v* tag）：只构建 amd64，验证 Dockerfile 能构建，不推送
+# - 选 v* tag 运行：构建双架构并推送到 ghcr.io/<owner>/opsflow、ghcr.io/<owner>/opsflow-allinone
+# 推不推送只看 ref 是不是 v* tag；ci.yml 只在 lint、test、frontend 全部通过后，才在 v* tag 上调用这里。
+# 权限由 ci.yml 里调用它的任务给（推送要 packages: write），这里不单独声明
+name: image
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # 发版构建双架构（arm64 经 QEMU）较慢
+    timeout-minutes: 60
+    strategy:
+      # 一个镜像失败不要取消另一个，方便看清是哪个 Dockerfile 的问题
+      fail-fast: false
+      matrix:
+        include:
+          - name: opsflow
+            dockerfile: Dockerfile
+          - name: opsflow-allinone
+            dockerfile: Dockerfile.allinone
+    env:
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      # 不上传 docker 构建记录（*.dockerbuild）制品，省存储配额
+      DOCKER_BUILD_RECORD_UPLOAD: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - name: 镜像名
+        id: name
+        # ghcr 镜像名必须小写
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - name: 版本号（根目录 VERSION）
+        id: ver
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "${version}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::VERSION 格式应为 x.y.z：${version}"; exit 1; }
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ${{ steps.name.outputs.image }}
+          # latest=auto：发正式版 tag（vX.Y.Z，非预发布）时同时打 latest，两个镜像一致
+          flavor: |
+            latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha
+          # 镜像 version 标签取 VERSION（metadata-action 默认按 tag / 分支名生成，会覆盖 Dockerfile 里的 LABEL）
+          labels: |
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
+      - name: 登录 ghcr
+        if: env.IS_RELEASE == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 构建（tag 时推送）
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          # 平时只构建 amd64 验证 Dockerfile，发版时出双架构
+          platforms: ${{ env.IS_RELEASE == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          build-args: OPSFLOW_VERSION=${{ steps.ver.outputs.version }}
+          push: ${{ env.IS_RELEASE == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # 两个镜像各用各的缓存，避免互相覆盖
+          cache-from: type=gha,scope=${{ matrix.name }}
+          # 缓存导出失败（如 GHA 缓存服务报 not_found）只告警，不让任务失败；镜像推送不受影响
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }},ignore-error=true

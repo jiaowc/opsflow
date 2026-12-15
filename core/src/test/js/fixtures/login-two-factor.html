@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>login two-factor fixture</title>
+<script>
+    // 测试桩：/api/auth/two-factor/pending 按地址栏 stub 参数返回（ok=有待验证状态，expired=已超时），
+    // /api/auth/user 按 user 参数返回，其余请求一直挂起
+    (function () {
+        const stub = new URLSearchParams(window.location.search).get('stub');
+        window.__requests = [];
+        window.fetch = (url) => {
+            window.__requests.push(String(url));
+            if (url === '/api/auth/two-factor/pending') {
+                const body = stub === 'ok'
+                    ? { success: true, username: 'alice' }
+                    : { success: false, code: 'two_factor.expired', message: '验证已超时，请重新登录' };
+                return Promise.resolve(new Response(JSON.stringify(body)));
+            }
+            // user=authed / anon：/api/auth/user 等用例调 window.__releaseUser() 才返回（先让用例换掉 replaceLocation）
+            const user = new URLSearchParams(window.location.search).get('user');
+            if (url === '/api/auth/user' && user) {
+                return new Promise(resolve => {
+                    window.__releaseUser = () => resolve(new Response(JSON.stringify({ authenticated: user === 'authed', username: 'alice' })));
+                });
+            }
+            return new Promise(() => {});
+        };
+        try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+    })();
+</script>
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+</head>
+<body class="login-page">
+<!-- 与 index.html 的登录卡片一致，只保留 login.js 用到的节点 -->
+<form id="loginForm" class="login-form">
+    <input type="text" id="username" name="username">
+    <input type="password" id="password" name="password">
+    <button type="submit" class="btn-login">登录</button>
+    <div id="errorMsg" class="error-msg"></div>
+</form>
+<form id="twoFactorForm" class="login-form login-step" hidden novalidate>
+    <p class="login-step-hint" id="twoFactorHint"></p>
+    <label for="twoFactorCode" id="twoFactorCodeLabel" data-i18n="login.twoFactor.codeLabel">动态码</label>
+    <input type="text" id="twoFactorCode">
+    <button type="submit" class="btn-login" id="twoFactorSubmit">验证</button>
+    <button type="button" class="link-btn" id="twoFactorToggle" data-i18n="login.twoFactor.useRecovery">改用恢复码</button>
+    <button type="button" class="link-btn" id="twoFactorBack" data-i18n="login.twoFactor.back">返回重新登录</button>
+    <div id="twoFactorError" class="error-msg" role="alert"></div>
+</form>
+<p class="source-notice login-source-notice" id="loginSourceNotice" hidden></p>
+<script src="/js/login.js"></script>
+</body>
+</html>

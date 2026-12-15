@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>users tab actions fixture</title>
+<script>
+    // 测试桩：所有请求一直挂起，页面停在初始状态；用例只看用户管理页签和按钮的布局与切换
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取用户管理用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/users.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/users.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-page">
+<script>
+    // 页面结构取自真实的 dashboard.html（去掉脚本），用户管理区块与线上一致
+    (() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/dashboard.html', false);
+        xhr.send();
+        const doc = new DOMParser().parseFromString(xhr.responseText, 'text/html');
+        doc.body.querySelectorAll('script').forEach(s => s.remove());
+        document.write(doc.body.innerHTML);
+    })();
+</script>
+</body>
+</html>

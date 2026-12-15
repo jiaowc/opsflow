@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>brand fixture</title>
+<script>
+    // 测试桩：所有请求一直挂起，页面留在原地；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+
+    /** 读线上页面原文，返回解析后的文档（用例里取真实的品牌区、侧栏结构） */
+    window.__readPage = function (path) {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', path, false);
+        xhr.send();
+        return new DOMParser().parseFromString(xhr.responseText, 'text/html');
+    };
+
+    /** 控制台：照搬 dashboard.html 的顶栏和侧栏（侧栏菜单只留第一项） */
+    window.__mountDashboard = function () {
+        const doc = window.__readPage('/dashboard.html');
+        const container = document.createElement('div');
+        container.className = 'dashboard-container';
+        container.appendChild(document.importNode(doc.querySelector('.dashboard-header'), true));
+        const body = document.importNode(doc.querySelector('.dashboard-body'), true);
+        const main = body.querySelector('.main-content');
+        main.innerHTML = '<div id="services-section" class="content-section active"></div>';
+        container.appendChild(body);
+        document.body.className = 'dashboard-page';
+        document.getElementById('app').replaceChildren(container);
+        applyI18n(document);
+    };
+
+    /** 登录页：照搬 index.html 的左栏 */
+    window.__mountLogin = function () {
+        const doc = window.__readPage('/index.html');
+        document.body.className = 'login-page';
+        document.getElementById('app').replaceChildren(document.importNode(doc.querySelector('.login-brand'), true));
+        applyI18n(document);
+    };
+</script>
+<!-- 与 dashboard.html 的加载顺序一致 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/routes.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="modalContainer"></div>
+</body>
+</html>

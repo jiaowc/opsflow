@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>locale switch fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起，页面留在原地
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 与 dashboard.html 的认证配置页结构一致：激活的页面里有 LDAP 表单和安全设置的单选 -->
+<div id="auth-config-section" class="content-section active">
+    <div class="toolbar"><input type="text" id="listSearch" placeholder="搜索"></div>
+    <form id="ldapConfigForm" class="config-form">
+        <input type="text" name="url" value="ldap://ldap.example.com:389">
+        <input type="text" name="baseDn">
+    </form>
+    <form id="securityTwoFactorForm" class="config-form">
+        <label><input type="radio" name="twoFactorPolicy" value="off" checked> off</label>
+        <label><input type="radio" name="twoFactorPolicy" value="required"> required</label>
+    </form>
+    <div id="brandingBox" data-dirty-scope>
+        <input type="text" id="brandingTitleInput" value="OPSFLOW">
+    </div>
+</div>
+<div id="modalContainer"></div>
+</body>
+</html>

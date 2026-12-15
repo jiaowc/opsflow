@@ -1,0 +1,82 @@
+# 编译输出
+target/
+*.jar
+*.war
+*.ear
+*.class
+
+# flatten-maven-plugin 生成的 pom（${revision} 替换为实际版本），不入库
+.flattened-pom.xml
+
+# Maven 本地仓库（CI 里放在项目目录下，见 .gitlab-ci.yml）
+.m2/
+
+# 日志文件
+logs/
+*.log
+*.log.*
+nohup.out
+
+# 进程与 JVM 诊断文件
+*.pid
+*.hprof
+
+# 数据文件
+data/
+uploads/
+
+# 环境变量文件（含密码）不入库；部署模板是 deploy/compose/env.example
+.env
+.env.*
+
+# config/ 只有 application.yml；application-local.yml 已不再读取，保留忽略规则防老机器上的文件被误提交
+config/application-local.yml
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
+kubeconfig.*
+
+# 密钥与证书（一律不入库）
+*.pem
+*.key
+*.p12
+*.jks
+id_rsa*
+id_ed25519*
+
+# Claude Code 本地数据
+.claude/worktrees/
+.claude/settings.local.json
+agent-transcripts/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.bak
+*.cache
+
+# 私钥不得进入仓库
+*.private.pem
+**/private*.pem
+
+# 本地 Harbor / Nexus / 构建节点 数据
+scripts/local/harbor-nexus/.data/
+scripts/local/build-nodes/.data/
+scripts/local/k8s/.data/

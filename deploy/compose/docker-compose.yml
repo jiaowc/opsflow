@@ -1,0 +1,74 @@
+# OpsFlow docker-compose 一体部署：MySQL + 程序，一起启动
+#
+# 快速开始（在本文件所在目录执行）：
+#   cp env.example .env           # 改数据库密码；改密码要在第一次启动前完成
+#   docker compose up -d
+#
+# 访问：http://<本机地址>:${OPSFLOW_PORT:-8080}
+# 初始账号：admin / admin（首次登录会被要求修改密码）
+# 表结构和默认数据由程序启动时自动建立，MySQL 容器只提供一个空库
+#
+# 查看状态：docker compose ps
+# 查看日志：docker compose logs -f opsflow
+# 停止：    docker compose down            （数据保留在 MySQL 卷和 ./data 里）
+# 升级：    改 .env 里的 OPSFLOW_IMAGE 版本号后 docker compose up -d（先按部署文档备份）
+#
+# ./data 里有凭据加密主密钥 secret.key，丢了已保存的凭据就无法解密，要和数据库一起备份
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: opsflow-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: opsflow
+      MYSQL_USER: opsflow
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中设置 MYSQL_PASSWORD}
+    # 默认不对外暴露数据库端口；需要从宿主机连库时取消注释（只绑本机）
+    # ports:
+    #   - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - opsflow-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 25s
+
+  opsflow:
+    image: ${OPSFLOW_IMAGE:-ghcr.io/jiaowc/opsflow:1.0.0}
+    container_name: opsflow
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${OPSFLOW_PORT:-8080}:8080"
+    environment:
+      TZ: Asia/Shanghai
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      DB_URL: jdbc:mysql://mysql:3306/opsflow?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai
+      DB_USERNAME: opsflow
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      OPSFLOW_WEBHOOK_SECRET: ${OPSFLOW_WEBHOOK_SECRET:-}
+      # 凭据加密主密钥（Base64 的 32 字节）；留空则首次启动自动生成 ./data/secret.key
+      OPSFLOW_SECRET_KEY: ${OPSFLOW_SECRET_KEY:-}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 45s
+
+volumes:
+  opsflow-mysql:

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>row actions fixture</title>
+<script>
+    // 测试桩：所有请求一直挂起（列表数据由用例直接传给渲染函数）；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，取各列表模块 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/projects.js"></script>
+<script src="/js/i18n/messages/environments.js"></script>
+<script src="/js/i18n/messages/statistics.js"></script>
+<script src="/js/i18n/messages/instances.js"></script>
+<script src="/js/i18n/messages/ldap.js"></script>
+<script src="/js/i18n/messages/services.js"></script>
+<script src="/js/i18n/messages/clusters.js"></script>
+<script src="/js/i18n/messages/nodes.js"></script>
+<script src="/js/i18n/messages/keychain.js"></script>
+<script src="/js/i18n/messages/users.js"></script>
+<script src="/js/i18n/messages/step-def.js"></script>
+<script src="/js/i18n/messages/template.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/i18n/messages/system.js"></script>
+<script src="/js/i18n/messages/security.js"></script>
+<script src="/js/routes.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/services.js"></script>
+<script src="/js/modules/projects.js"></script>
+<script src="/js/modules/environments.js"></script>
+<script src="/js/modules/clusters.js"></script>
+<script src="/js/modules/nodes.js"></script>
+<script src="/js/modules/users.js"></script>
+<script src="/js/modules/keychain.js"></script>
+<script src="/js/modules/step-def.js"></script>
+<script src="/js/modules/system.js"></script>
+<script src="/js/modules/template.js"></script>
+<script src="/js/modules/instances.js"></script>
+<script>
+    // 已登录、拥有全部权限（currentUser 是 core.js 的脚本作用域变量）
+    currentUser = { authenticated: true, id: 1, userId: 1, username: 'admin', permissions: ['*'], roles: [{ code: 'ADMIN' }] };
+</script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="content" style="width:1154px;">
+    <table class="data-table"><tbody id="clusterList"></tbody></table>
+    <table class="data-table"><tbody id="serviceList"></tbody></table>
+    <table class="data-table"><tbody id="envList"></tbody></table>
+    <table class="data-table"><tbody id="componentList"></tbody></table>
+    <table class="data-table"><tbody id="pipelineList"></tbody></table>
+    <table class="data-table"><tbody id="stepDefList"></tbody></table>
+    <table class="data-table"><tbody id="credentialList"></tbody></table>
+    <table class="data-table"><tbody id="dockerfileTemplateList"></tbody></table>
+    <table class="data-table"><tbody id="deploymentTemplateList"></tbody></table>
+    <table class="data-table"><tbody id="serviceTemplateList"></tbody></table>
+    <table class="data-table"><tbody id="pipelineViewList"></tbody></table>
+    <table class="data-table"><tbody id="projectList"></tbody></table>
+    <table class="data-table"><tbody id="userList"></tbody></table>
+    <table class="data-table"><tbody id="roleList"></tbody></table>
+    <table class="data-table"><tbody id="permissionList"></tbody></table>
+    <table class="data-table"><tbody id="nodeList"></tbody></table>
+    <div id="pipelineJobs"></div>
+</div>
+<div id="modalContainer"></div>
+</body>
+</html>

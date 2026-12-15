@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>session expired fixture</title>
+<script>
+    // 测试桩：在 core.js 之前装好，core.js 包的就是它；用例只改 window.__respond，不整体替换 fetch。
+    // 默认一直挂起（页面初始化的请求不返回，页面留在原地）；每个用例从中文开始
+    window.__respond = () => new Promise(() => {});
+    window.fetch = (url, opts) => window.__respond(String(url), opts || {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取公共脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<table><tbody id="list"></tbody></table>
+<div id="modalContainer"></div>
+</body>
+</html>

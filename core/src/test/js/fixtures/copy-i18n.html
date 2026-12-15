@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>copy i18n fixture</title>
+<script>
+    // 测试桩：所有请求一直挂起（core.js 初始化停在 checkAuth），用例里按需换成应答的 fetch；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取工作视图、服务、两步验证、工作台用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/i18n/messages/services.js"></script>
+<script src="/js/i18n/messages/security.js"></script>
+<script src="/js/i18n/messages/statistics.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/services.js"></script>
+<script src="/js/modules/statistics.js"></script>
+<script src="/js/modules/two-factor.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="pipelineJobsView"></div>
+<div id="modalContainer"></div>
+</body>
+</html>

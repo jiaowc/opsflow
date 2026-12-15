@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>pipeline run button fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起，页面留在原地
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取流水线 Run 按钮、回滚弹窗、工作视图列表和统计页跳转用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/i18n/messages/statistics.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/statistics.js"></script>
+</head>
+<body>
+<div id="pipelineJobsView"></div>
+<div id="modalContainer"></div>
+</body>
+</html>

@@ -1,0 +1,57 @@
+// 环境配置 文案（由 OpsFlowI18n.register 登记；key 前缀 environments.）
+OpsFlowI18n.register({
+    zh: {
+        'environments.type.prod': '生产环境',
+        'environments.type.nonprod': '非生产环境',
+        'environments.empty': '暂无环境',
+        'environments.form.name': '环境名称',
+        'environments.form.namePlaceholder': '例如：dev, uat, prod',
+        'environments.form.cluster': '关联集群',
+        'environments.form.selectCluster': '请选择集群',
+        'environments.form.namespace': 'K8s 命名空间',
+        'environments.form.imageNamespace': '镜像命名空间',
+        'environments.form.imageNamespacePlaceholder': '留空则与 K8s 命名空间相同',
+        'environments.form.imageNamespaceHint': '镜像地址里的 Harbor 项目，镜像推到「仓库/镜像命名空间/服务标识」。Harbor 项目要先建好',
+        'environments.msg.imageNamespaceInvalid': '镜像命名空间格式不对：只能包含小写字母、数字，中间可用 . _ -（不能连用、不能在首尾），不能含 /，最长 255 个字符',
+        'environments.form.type': '环境类型',
+        'environments.form.createTitle': '新建环境',
+        'environments.msg.detailFailed': '获取环境详情失败',
+        'environments.msg.notFound': '环境不存在',
+        'environments.form.editTitle': '编辑环境',
+        'environments.msg.loadFailed': '加载环境失败',
+        'environments.msg.deleteConfirm': '确定要删除这个环境吗？',
+        'environments.msg.namespaceInvalid': 'K8s 命名空间格式不对：只能包含小写字母、数字和 -，以字母或数字开头和结尾，最长 63 个字符',
+        // dashboard.html 静态文案
+        'environments.table.clusterAddress': '集群地址',
+        'environments.table.namespace': '命名空间',
+        'environments.table.imageNamespace': '镜像命名空间',
+        'environments.table.imageNamespaceInherited': '未单独设置，与 K8s 命名空间相同'
+    },
+    en: {
+        'environments.type.prod': 'Production',
+        'environments.type.nonprod': 'Non-production',
+        'environments.empty': 'No environments',
+        'environments.form.name': 'Environment name',
+        'environments.form.namePlaceholder': 'e.g. dev, uat, prod',
+        'environments.form.cluster': 'Cluster',
+        'environments.form.selectCluster': 'Select a cluster',
+        'environments.form.namespace': 'K8s namespace',
+        'environments.form.imageNamespace': 'Image namespace',
+        'environments.form.imageNamespacePlaceholder': 'Leave empty to use the K8s namespace',
+        'environments.form.imageNamespaceHint': 'The Harbor project in the image address: registry/image-namespace/service:tag. Create the Harbor project first',
+        'environments.msg.imageNamespaceInvalid': 'Invalid image namespace: use lowercase letters and digits, optionally separated by single . _ - (not at the start or end), no /, up to 255 characters.',
+        'environments.form.type': 'Environment type',
+        'environments.form.createTitle': 'New environment',
+        'environments.msg.detailFailed': 'Failed to load environment details',
+        'environments.msg.notFound': 'Environment not found',
+        'environments.form.editTitle': 'Edit environment',
+        'environments.msg.loadFailed': 'Failed to load environment',
+        'environments.msg.deleteConfirm': 'Delete this environment?',
+        'environments.msg.namespaceInvalid': 'Invalid K8s namespace: use lowercase letters, digits and -, start and end with a letter or digit, up to 63 characters.',
+        // dashboard.html 静态文案
+        'environments.table.clusterAddress': 'Cluster address',
+        'environments.table.namespace': 'Namespace',
+        'environments.table.imageNamespace': 'Image namespace',
+        'environments.table.imageNamespaceInherited': 'Not set; same as the K8s namespace'
+    }
+});

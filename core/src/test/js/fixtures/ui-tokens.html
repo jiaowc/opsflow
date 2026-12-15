@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ui tokens fixture</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 设计变量和公共组件的样式样本：结构照抄 dashboard.html / 各模块拼出的 HTML -->
+<div class="sidebar" style="position:static;">
+    <div class="menu-section">
+        <a class="menu-item" id="menuNormal" href="#"><span class="menu-icon"></span><span>工作台</span></a>
+        <a class="menu-item active" id="menuActive" href="#"><span class="menu-icon"></span><span>工作视图</span></a>
+    </div>
+</div>
+<div id="badges">
+    <span class="badge tone-success" id="badgeSuccess">成功</span>
+    <span class="badge tone-danger" id="badgeDanger">失败</span>
+    <span class="badge tone-warning" id="badgeWarning">等待</span>
+    <span class="badge tone-info" id="badgeInfo">构建中</span>
+    <span class="badge tone-neutral" id="badgeNeutral">停用</span>
+    <span class="status-tag is-on" id="tagOn">启用</span>
+    <span class="status-tag is-off" id="tagOff">停用</span>
+</div>
+<div id="buttons">
+    <button class="btn-primary" id="bPrimary" disabled>运行</button>
+    <button class="btn-secondary" id="bSecondary" disabled>回滚</button>
+    <button class="btn-success" id="bSuccess" disabled>测试通过</button>
+    <button class="btn-edit" id="bEdit" disabled>编辑</button>
+    <button class="btn-danger" id="bDanger" disabled>删除</button>
+    <button class="btn-primary" id="bPrimaryOn">运行</button>
+    <table class="data-table"><tbody><tr><td>
+        <button class="btn-primary" id="tdPrimary" disabled>运行</button>
+        <button class="btn-secondary" id="tdSecondary" disabled>回滚</button>
+        <button class="btn-edit" id="tdEdit" disabled>编辑</button>
+    </td></tr></tbody></table>
+</div>
+<div class="content-section">
+    <div class="section-header"><h2 id="pageTitle">工作视图</h2></div>
+    <div class="card"><div class="card-title" id="cardTitle">近 7 日构建趋势</div></div>
+    <button type="button" class="overview-kpi"><div class="overview-kpi-value" id="kpiValue">12</div></button>
+    <div class="pipeline-build-card">
+        <div class="pipeline-build-header">
+            <div class="pipeline-build-title" id="buildNo">#BUILD-20261206-001</div>
+            <div class="pipeline-build-meta" id="buildTime">2026-12-06 09:00</div>
+            <div class="pipeline-build-meta" id="buildDuration">1m 12s</div>
+        </div>
+        <div class="pipeline-stage-seg"><span class="pipeline-stage-seg-duration" id="stageDuration">00:18</span></div>
+    </div>
+</div>
+</body>
+</html>

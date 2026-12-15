@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>oidc fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起，页面留在原地；用例里再换成按地址返回假数据的 fetch
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取 OIDC 页签和「登录方式」弹窗用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/oidc.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/oidc.js"></script>
+<script src="/js/modules/login-identities.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="user-menu-dropdown">
+    <button type="button" class="user-menu-item" id="loginIdentitiesMenuItem" onclick="openLoginIdentitiesModal()" data-i18n="header.loginIdentities" hidden>登录方式</button>
+</div>
+<!-- 与 dashboard.html 的 OIDC 页签一致 -->
+<div id="oidc-config" class="config-panel active">
+    <div class="config-panel-toolbar">
+        <button type="button" class="btn-primary" onclick="showOidcProviderModal()" data-i18n="oidc.action.add">添加身份源</button>
+    </div>
+    <table class="data-table">
+        <tbody id="oidcProviderList"></tbody>
+    </table>
+</div>
+<div id="modalContainer"></div>
+</body>
+</html>

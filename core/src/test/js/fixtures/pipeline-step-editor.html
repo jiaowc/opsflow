@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>pipeline step editor fixture</title>
+<script>
+    // 测试桩：core.js 初始化的请求一直挂起，页面留在原地；模板列表返回空数组；每个用例从中文开始
+    window.fetch = url => String(url).indexOf('/api/pipeline-template/list') === 0
+        ? Promise.resolve(new Response('[]'))
+        : new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取流水线步骤编辑用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/step-def.js"></script>
+<script src="/js/i18n/messages/system.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/step-def.js"></script>
+<script src="/js/modules/system.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="pipelineCiStepsContainer"></div>
+<div id="pipelineCdStepsContainer"></div>
+<div id="overrideHost"></div>
+<div id="modalContainer"></div>
+</body>
+</html>
