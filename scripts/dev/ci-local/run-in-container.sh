@@ -32,6 +32,7 @@ case "$item" in
   check-version)
     bash scripts/dev/check-version.sh
     bash scripts/dev/check-image-git.sh
+    bash scripts/dev/check-package-deploy.sh
     ;;
   shellcheck)
     shellcheck --version

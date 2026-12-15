@@ -32,6 +32,8 @@ jobs:
         run: bash scripts/dev/check-version.sh
       - name: 镜像运行层装了 git（scripts/dev/check-image-git.sh）
         run: bash scripts/dev/check-image-git.sh
+      - name: 发布部署包（scripts/dev/check-package-deploy.sh）
+        run: bash scripts/dev/check-package-deploy.sh
       - name: shellcheck
         # 先完整输出，再只以 error 级别作为门禁（与 .gitlab-ci.yml 一致）
         run: |

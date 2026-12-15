@@ -38,7 +38,7 @@
 | `1.0.0`（具体版本） | 固定不变 | 正式环境，每次升级都自己决定、先看升级说明 |
 | `latest` | 最新发布的版本，可能是新系列（含新功能和行为变化） | 体验、试新功能 |
 
-升到新系列（如 1.1 → 1.2）前先看 [升级说明](../UPGRADE.md)，按下文「升级」备份后再换版本。
+只维护最新版本：发布 1.1.0 之后，`1.0` 标签不再更新，1.0 系列里发现的问题只在新版本里修复，需要升级到新系列才能拿到。升到新系列（如 1.1 → 1.2）前先看 [升级说明](../UPGRADE.md)，按下文「升级」备份后再换版本。
 
 ---
 
@@ -135,6 +135,10 @@ chmod 600 config/application.yml
 | 重启（按当前镜像和参数重建容器） | `./opsflow-docker.sh restart` |
 | 查看状态和健康检查 | `./opsflow-docker.sh status` |
 | 看日志 | `./opsflow-docker.sh logs` |
+| 导入部署目录 `images/` 里的镜像（离线安装包自带；本机已有该镜像时跳过） | `./opsflow-docker.sh load` |
+| 首次部署：先 `load` 再 `start`（没有 `images/` 时等同 `start`） | `./opsflow-docker.sh install` |
+
+部署目录下有 `license/` 目录时，`start` 会把它只读挂到容器的 `/app/license`（需要 License 的发行版用；社区版部署包没有这个目录，不受影响）。
 
 可调的环境变量：`OPSFLOW_IMAGE`（默认是部署包对应版本的镜像）、`OPSFLOW_PORT`（默认 8080）、`OPSFLOW_CONTAINER`（默认 `opsflow`）、`JAVA_OPTS`。容器设置了 `--restart unless-stopped`，Docker 重启后自动拉起。
 
@@ -443,6 +447,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 \
 | `deploy/compose/` | docker-compose 一体的 `docker-compose.yml` 和 `env.example` |
 | `config/application.yml` | 程序配置，见 [config/README.md](../../config/README.md) |
 | `scripts/release/package-deploy.sh` | 生成 Release 上的部署包（CI 发版时调用） |
+| `scripts/release/lib-release.sh` | 打包脚本共用的函数（替换默认镜像） |
 | `Dockerfile` | 程序镜像，多阶段构建（JDK 17 编译 + JRE 17 运行） |
 | `Dockerfile.allinone`、`docker-compose.allinone.yml`、`scripts/docker/allinone/` | 体验镜像 |
 | `docker-compose.yml` | 开发用：从源码构建程序镜像，连同 MySQL 一起启动 |

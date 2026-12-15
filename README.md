@@ -52,9 +52,9 @@ OpsFlow 采用 Open Core 模式：社区版提供完整可用的 CI/CD 核心，
 | --- | --- | --- | --- |
 | 1.0 | 1.0.0（2026-12-15） | 1.0.0 | 维护中（当前版本） |
 
-- 只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0）；默认只维护最新一个系列。
-- 镜像标签：`1.0` 跟随 1.0 系列的最新修复版，`1.0.0` 固定不变，`latest` 是最新系列的最新版本。正式环境用 `1.0` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
-- 各版本的变化见 [Releases](https://github.com/jiaowc/opsflow/releases) 和 [升级说明](docs/UPGRADE.md)；每个系列的最新代码在 `release-<系列>` 分支（如 `release-1.0`）。
+- 只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0）；只维护最新版本，旧版本发现的问题在新版本里修复，请升级到最新版本。
+- 镜像标签：`1.0` 跟随 1.0 系列的最新修复版，`1.0.0` 固定不变，`latest` 是最新版本。正式环境用 `1.0` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
+- 各版本的变化见 [Releases](https://github.com/jiaowc/opsflow/releases) 和 [升级说明](docs/UPGRADE.md)；最新代码在 `main` 分支，各版本用 tag `vX.Y.Z` 标记。
 
 ## 技术栈
 

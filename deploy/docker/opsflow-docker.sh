@@ -2,12 +2,16 @@
 # OpsFlow docker 单服务启停脚本：只跑程序容器，连接已有的 MySQL（自建或云数据库）
 #
 # 部署目录里：本脚本、config/application.yml（库地址/账号/密码写在里面，和 jar 方式是同一份配置）。
-# 用法：./opsflow-docker.sh start|stop|restart|status|logs
+# 用法：./opsflow-docker.sh install|load|start|stop|restart|status|logs
+#   install  首次部署：先导入镜像（同 load），再启动（同 start）
+#   load     从部署目录的 images/*.tar 导入镜像（离线安装包自带；本机已有该镜像时跳过，没有 images/ 时什么都不做）
 #
 # start 前会检查 config/application.yml 是否存在，以及 data/、logs/ 目录（没有就创建，写不进去就报错）。
 #
 # 注意：容器里的 127.0.0.1 是容器自己。数据库在本机时，config/application.yml 里写宿主机的内网 IP，
 # 或写 host.docker.internal（脚本已加 --add-host host.docker.internal:host-gateway）。
+#
+# 部署目录下有 license/ 目录时，只读挂到容器的 /app/license（需要 License 的发行版把 license.lic 放进去，restart 后自动导入）。
 #
 # 运行时在部署目录下生成 data/（凭据加密主密钥 secret.key、流水线日志等，和数据库一起备份）和 logs/。
 #
@@ -33,7 +37,7 @@ warn()  { echo "[WARN] $*" >&2; }
 fail()  { echo "[ERROR] $*" >&2; exit 1; }
 
 usage() {
-    echo "用法: $0 start|stop|restart|status|logs"
+    echo "用法: $0 install|load|start|stop|restart|status|logs"
     exit 2
 }
 
@@ -66,6 +70,29 @@ check_config() {
     fi
 }
 
+# 离线安装包：把 images/ 里 docker save 导出的镜像导入本机
+do_load() {
+    local tar count=0
+    if [ ! -d "${APP_HOME}/images" ]; then
+        info "部署目录下没有 images/，不需要导入镜像"
+        return 0
+    fi
+    if docker image inspect "${OPSFLOW_IMAGE}" >/dev/null 2>&1; then
+        info "镜像 ${OPSFLOW_IMAGE} 已存在，跳过导入"
+        return 0
+    fi
+    for tar in "${APP_HOME}"/images/*.tar; do
+        [ -f "${tar}" ] || continue
+        info "导入镜像 images/$(basename "${tar}")"
+        docker load -i "${tar}" >/dev/null || fail "导入镜像失败：${tar}"
+        count=$(( count + 1 ))
+    done
+    [ "${count}" -gt 0 ] || fail "images/ 里没有 .tar 镜像文件"
+    docker image inspect "${OPSFLOW_IMAGE}" >/dev/null 2>&1 \
+        || fail "导入后仍找不到镜像 ${OPSFLOW_IMAGE}，请确认脚本和安装包是同一个版本"
+    info "镜像导入完成"
+}
+
 do_start() {
     if container_running; then
         info "容器 ${OPSFLOW_CONTAINER} 已在运行，不重复启动；要重启请用 $0 restart"
@@ -77,6 +104,10 @@ do_start() {
         docker rm "${OPSFLOW_CONTAINER}" >/dev/null
     fi
     ensure_dirs data logs
+    local license_mount=()
+    if [ -d "${APP_HOME}/license" ]; then
+        license_mount=(-v "${APP_HOME}/license:/app/license:ro")
+    fi
     info "启动容器 ${OPSFLOW_CONTAINER}（镜像 ${OPSFLOW_IMAGE}，端口 ${OPSFLOW_PORT}）"
     docker run -d --name "${OPSFLOW_CONTAINER}" --restart unless-stopped \
         --add-host host.docker.internal:host-gateway \
@@ -86,6 +117,7 @@ do_start() {
         -v "${CONFIG_FILE}:/app/config/application.yml:ro" \
         -v "${APP_HOME}/data:/app/data" \
         -v "${APP_HOME}/logs:/app/logs" \
+        "${license_mount[@]+"${license_mount[@]}"}" \
         "${OPSFLOW_IMAGE}" >/dev/null
 
     local waited=0 status
@@ -134,6 +166,8 @@ do_status() {
 
 [ $# -eq 1 ] || usage
 case "$1" in
+    install) do_load; do_start ;;
+    load)    do_load ;;
     start)   do_start ;;
     stop)    do_stop ;;
     restart) do_stop; do_start ;;

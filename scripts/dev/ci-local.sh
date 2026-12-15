@@ -5,7 +5,7 @@
 #
 #   日常只跑与改动相关的测试文件（每个文件约半分钟）：
 #   scripts/dev/ci-local.sh --test core/src/test/js/xxx.test.js   只跑指定的前端测试文件（可写多个，不跑 5 个检查）
-#   scripts/dev/ci-local.sh lint                check-version.sh + check-image-git.sh + shellcheck + hadolint
+#   scripts/dev/ci-local.sh lint                check-version.sh + check-image-git.sh + check-package-deploy.sh + shellcheck + hadolint
 #
 #   全量很慢（Apple 芯片上前端约 21 分钟、后端 20 分钟以上），一般交给 GitHub CI：
 #   scripts/dev/ci-local.sh frontend            前端：5 个 check-*.js + 全部前端测试
