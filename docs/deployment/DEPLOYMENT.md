@@ -93,7 +93,7 @@ spring:
 部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。
 
 ```bash
-tar xzf opsflow-1.1.0.tar.gz && cd opsflow-1.1.0
+tar xzf opsflow-1.2.0.tar.gz && cd opsflow-1.2.0
 vi config/application.yml     # 改数据库连接，见上一节
 chmod 600 config/application.yml
 ./opsflow.sh start
@@ -122,7 +122,7 @@ chmod 600 config/application.yml
 只跑程序容器，连接已有的 MySQL。部署目录里是启停脚本 `opsflow-docker.sh` 和配置 `config/application.yml`（和 jar 包是同一份配置）。
 
 ```bash
-tar xzf opsflow-docker-1.1.0.tar.gz && cd opsflow-docker-1.1.0
+tar xzf opsflow-docker-1.2.0.tar.gz && cd opsflow-docker-1.2.0
 vi config/application.yml     # 改数据库连接
 chmod 600 config/application.yml
 ./opsflow-docker.sh start
@@ -148,11 +148,11 @@ chmod 600 config/application.yml
 
 ```bash
 # 能联网的机器（版本号和部署包一致）
-docker pull ghcr.io/jiaowc/opsflow:1.1.0
-docker save -o opsflow-1.1.0.tar ghcr.io/jiaowc/opsflow:1.1.0
+docker pull ghcr.io/jiaowc/opsflow:1.2.0
+docker save -o opsflow-1.2.0.tar ghcr.io/jiaowc/opsflow:1.2.0
 
 # 服务器：解压部署包、改好配置后
-mkdir -p images && cp /path/to/opsflow-1.1.0.tar images/
+mkdir -p images && cp /path/to/opsflow-1.2.0.tar images/
 ./opsflow-docker.sh install
 ```
 
@@ -167,7 +167,7 @@ mkdir -p images && cp /path/to/opsflow-1.1.0.tar images/
 一条命令拉起 **MySQL + OpsFlow** 两个容器，适合单机部署。需要 Docker Engine 20+（或 Docker Desktop）带 Compose V2，建议可用内存 ≥ 2GB。
 
 ```bash
-tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
+tar xzf opsflow-compose-1.2.0.tar.gz && cd opsflow-compose-1.2.0
 cp env.example .env && chmod 600 .env
 vi .env                       # 改两个数据库密码，必须在第一次启动前改
 docker compose up -d
@@ -267,7 +267,7 @@ docker exec -it opsflow-allinone mysql opsflow
 
 ## Kubernetes（Helm）
 
-chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.1.0`。
+chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.2.0`。
 
 ### 限制与要求
 
@@ -402,7 +402,7 @@ helm install opsflow oci://ghcr.io/jiaowc/charts/opsflow --version <版本> -n o
 
   镜像和 Compose 里已经用它做健康检查，负载均衡和监控也可以直接用。
 - [ ] **Webhook**：要用 Git 推送自动构建时设置 `OPSFLOW_WEBHOOK_SECRET`，为空时 Webhook 关闭。
-- [ ] **数据保留**：每天 03:30 自动清理过期的阶段日志（默认 30 天）、构建记录（默认 180 天，每个任务至少保留最近 50 次）和操作审计（默认 180 天），按需在 `application.yml` 的 `opsflow.retention` 下调整，或用环境变量覆盖（如 `OPSFLOW_RETENTION_LOG_DAYS=60`、`OPSFLOW_RETENTION_AUDIT_DAYS=365`），改完要重启。
+- [ ] **数据保留**：每天 03:30 自动清理过期的阶段日志（默认 30 天）、构建记录（默认 180 天，每个任务至少保留最近 50 次）、操作审计（默认 180 天）和已读站内信（标为已读后默认 180 天，`inbox-read-days`，未读不删），按需在 `application.yml` 的 `opsflow.retention` 下调整，或用环境变量覆盖（如 `OPSFLOW_RETENTION_LOG_DAYS=60`、`OPSFLOW_RETENTION_AUDIT_DAYS=365`），改完要重启。
   - 操作审计的天数也可以不重启直接改，改过之后以它为准，配置文件里的 `audit-days` 不再生效：
     - 企业版：在「操作审计」页修改，需要 `system:config` 权限；有 `audit:view` 的人只能查看。
     - 社区版没有审计查询页，用接口修改（需要 `system:config`）：`PUT /api/system/retention/audit`，请求体 `{"days": 365}`。只能填 0（永久保留）或 30～3650；`{"reset": true}` 恢复按配置文件。修改前可以用 `GET /api/system/retention/audit/preview?days=365` 看看现在会删掉多少条。

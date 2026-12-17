@@ -219,6 +219,9 @@ jobs:
     # 只在选了发版 tag 时运行：镜像推送成功后再推 chart，避免 chart 指向不存在的镜像；
     # 等 release 建好 Release 后，把 chart 包（opsflow-<版本>.tgz）也上传上去，内网环境可以下载后离线安装。
     # 首次推送后 ghcr 上的 charts/opsflow 包默认私有，要在包设置里改为公开（见 docs/DEVELOPMENT.md）
+    # ghcr 偶尔对刚写入的清单读回 404，helm 打 tag 时报 failed to perform "Tag" ... not found；
+    # push-chart.sh 对同一个包重试（最多 5 次，间隔 10/20/30/40 秒）并在推完后拉一次核对。
+    # 不要靠「重跑任务」补救：重跑会重新打包得到新 digest，又会遇到同样的问题。
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [image-release, release]
     runs-on: ubuntu-latest
@@ -245,9 +248,10 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REGISTRY_USER: ${{ github.actor }}
         run: |
+          # 只打包一次：推送重试和上传 Release 都用这一个包，digest 和 .sha256 一致
           helm package deploy/helm/opsflow --destination dist
           echo "$REGISTRY_TOKEN" | helm registry login ghcr.io --username "$REGISTRY_USER" --password-stdin
-          helm push dist/opsflow-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          bash scripts/release/push-chart.sh dist/opsflow-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
       - name: chart 包的 sha256（和其他 Release 附件一样带校验文件）
         run: cd dist && for f in opsflow-*.tgz; do sha256sum "$f" > "$f.sha256"; done
       - name: 上传到 Release

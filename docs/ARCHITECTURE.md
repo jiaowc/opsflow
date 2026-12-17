@@ -125,7 +125,7 @@ OpsFlow 用自己的原生 Pipeline 执行，不依赖 Jenkins 等外部 CI。
 
 - 完整的阶段日志写到文件（`StageLogStore`），目录是 `opsflow.pipeline.log-dir`（默认 `./data/pipeline-logs`）；数据库只保存日志文件的相对路径和一段预览。
 - 读取时（`PipelineStageLogService`）优先读文件，按 offset 分段返回，前端轮询追加；文件不存在时回退到库里的摘要。
-- 保留策略（`opsflow.retention`）每天清理：超期的阶段日志只保留末尾摘要，超期的构建记录删除，但每个任务至少保留最近若干次；超期的操作审计删除。审计天数可以在页面或接口修改，存在 `system_config`（`retention.auditDays`），有它时优先于 `audit-days`（`AuditRetentionService`）。
+- 保留策略（`opsflow.retention`）每天清理：超期的阶段日志只保留末尾摘要，超期的构建记录删除，但每个任务至少保留最近若干次；超期的操作审计删除，标为已读超期的站内信删除（`inbox-read-days`，未读不删）。审计天数可以在页面或接口修改，存在 `system_config`（`retention.auditDays`），有它时优先于 `audit-days`（`AuditRetentionService`）。
 
 ## 4. 数据库迁移
 
@@ -174,7 +174,7 @@ OpsFlow 用自己的原生 Pipeline 执行，不依赖 Jenkins 等外部 CI。
 ## 7. 前端
 
 - 纯静态页面，没有构建步骤：`core/src/main/resources/static` 下的 HTML、JS、CSS 由 Spring Boot 直接提供，改完刷新页面即可。
-- 核心页面路由表在 `js/routes.js`，菜单和区块在 `dashboard.html`，后端转发在 `DashboardController`，三者由 `scripts/dev/check-routes.js` 核对一致。
+- 核心页面路由表在 `js/routes.js`，菜单和区块在 `dashboard.html`，后端转发在 `DashboardController`，三者由 `scripts/dev/check-routes.js` 核对一致。路由表里标了 `menu: false` 的页面（如「我的消息」，入口在铃铛下拉）不放左侧菜单，检查时要求没有菜单项。
 - 中英文文案在 `js/i18n/`，由 `scripts/dev/check-i18n.js` 检查 key 是否一一对应，并按 `scripts/dev/copy-rules.json` 检查中文的术语和标点。
 - 拼进 HTML 的变量必须转义（`escapeHtml`），由 `scripts/dev/check-html-escape.js` 检查。
 - 必填项的标签带红色星号 `${REQUIRED_MARK}`，输入框带 `required`，星号、`required` 和提交时的校验三者一致，由 `scripts/dev/check-required-mark.js` 检查。后端按同样的必填规则校验，空值返回 400。

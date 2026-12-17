@@ -1,14 +1,17 @@
 package com.opsflow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.opsflow.common.constant.BuildStatus;
 import com.opsflow.dao.mapper.AuditLogMapper;
 import com.opsflow.dao.mapper.BuildJobMapper;
 import com.opsflow.dao.mapper.BuildJobStageMapper;
+import com.opsflow.dao.mapper.InboxMessageMapper;
 import com.opsflow.dao.model.AuditLog;
 import com.opsflow.dao.model.BuildJob;
 import com.opsflow.dao.model.BuildJobStage;
+import com.opsflow.dao.model.InboxMessage;
 import com.opsflow.integration.pipeline.StageLogStore;
 import com.opsflow.service.AuditRetentionService;
 import com.opsflow.service.BuildRetentionService;
@@ -54,6 +57,13 @@ public class BuildRetentionServiceImpl implements BuildRetentionService {
     @Value("${opsflow.retention.keep-latest-per-task:50}")
     private int keepLatestPerTask;
 
+    /** 已读站内信保留天数（按标为已读的时间 update_time 算）；≤ 0 不清理，未读消息永远不自动删 */
+    @Value("${opsflow.retention.inbox-read-days:180}")
+    private int inboxReadDays;
+
+    @Autowired
+    private InboxMessageMapper inboxMessageMapper;
+
     @Autowired
     private BuildJobMapper buildJobMapper;
 
@@ -90,6 +100,7 @@ public class BuildRetentionServiceImpl implements BuildRetentionService {
         result.put("keepLatestPerTask", keepLatestPerTask);
         int auditDays = auditRetentionService.effectiveDays();
         result.put("auditDays", auditDays);
+        result.put("inboxReadDays", Math.max(inboxReadDays, 0));
         if (!running.compareAndSet(false, true)) {
             result.put("message", "清理任务正在执行中");
             return result;
@@ -98,6 +109,7 @@ public class BuildRetentionServiceImpl implements BuildRetentionService {
             result.put("deletedRecords", cleanupRecords(dryRun));
             result.put("clearedLogJobs", cleanupLogs(dryRun));
             result.put("deletedAuditLogs", cleanupAudit(auditDays, dryRun));
+            result.put("deletedInboxMessages", cleanupReadInbox(dryRun));
         } finally {
             running.set(false);
         }
@@ -249,5 +261,40 @@ public class BuildRetentionServiceImpl implements BuildRetentionService {
             return Math.toIntExact(auditLogMapper.selectCount(w));
         }
         return auditLogMapper.delete(w);
+    }
+
+    /** 删除标为已读超过 inboxReadDays 天的站内信，每批 BATCH_SIZE 条；预览时只计数 */
+    private int cleanupReadInbox(boolean dryRun) {
+        if (inboxReadDays <= 0) {
+            return 0;
+        }
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(inboxReadDays);
+        if (dryRun) {
+            Long count = inboxMessageMapper.selectCount(readInboxBefore(cutoff));
+            return count != null ? Math.toIntExact(count) : 0;
+        }
+        int deleted = 0;
+        while (true) {
+            List<InboxMessage> batch = inboxMessageMapper.selectList(readInboxBefore(cutoff)
+                    .select("id")
+                    .orderByAsc("id")
+                    .last("LIMIT " + BATCH_SIZE));
+            if (batch.isEmpty()) {
+                break;
+            }
+            List<Long> ids = new ArrayList<>(batch.size());
+            for (InboxMessage msg : batch) {
+                ids.add(msg.getId());
+            }
+            deleted += inboxMessageMapper.deleteBatchIds(ids);
+            if (batch.size() < BATCH_SIZE) {
+                break;
+            }
+        }
+        return deleted;
+    }
+
+    private static QueryWrapper<InboxMessage> readInboxBefore(LocalDateTime cutoff) {
+        return new QueryWrapper<InboxMessage>().eq("read_flag", 1).lt("update_time", cutoff);
     }
 }

@@ -45,6 +45,11 @@ class DashboardControllerTest {
     }
 
     @Test
+    void 我的消息页直接打开或刷新转发到单页() throws Exception {
+        mvc.perform(get("/inbox")).andExpect(status().isOk()).andExpect(forwardedUrl("/dashboard.html"));
+    }
+
+    @Test
     void 其他核心页面照常转发() throws Exception {
         for (String path : new String[]{"/statistics", "/credentials", "/pipeline-config", "/users"}) {
             mvc.perform(get(path)).andExpect(forwardedUrl("/dashboard.html"));

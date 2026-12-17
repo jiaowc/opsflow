@@ -8,7 +8,7 @@
  * 以 static/js/routes.js（核心页面路由表）为准，核对：
  *   1. 路由表本身：section、path、别名不重复；有且只有一个 home；loader 与 defaultTab 二选一
  *   2. dashboard.html：每个页面有菜单项（href = path，data-section = section）和区块 #<section>-section；
- *      菜单项和区块里没有路由表之外的核心页面
+ *      菜单项和区块里没有路由表之外的核心页面；路由表里标了 menu: false 的页面（入口在别处，如铃铛下拉）不能有菜单项
  *   3. 标题文案 titleKey 在中英文里都有
  *   4. loader 是 static/js 下某个脚本定义的全局函数
  *   5. DashboardController：转发路径与路由表的 path 完全一致；别名有对应的映射
@@ -72,6 +72,8 @@ for (const r of routes) {
     }
     if (!r.titleKey) errors.push(`${r.section}: 缺少 titleKey`);
     if (!!r.loader === !!r.defaultTab) errors.push(`${r.section}: loader 和 defaultTab 必须且只能有一个`);
+    if (r.menu !== undefined && r.menu !== false) errors.push(`${r.section}: menu 只能不写或写 false`);
+    if (r.menu === false && r.home) errors.push(`${r.section}: 首页不能是没有菜单项的页面（menu: false）`);
 }
 const homes = routes.filter(r => r.home);
 if (homes.length !== 1) errors.push(`home 页面应有且只有一个，实际 ${homes.length} 个`);
@@ -90,7 +92,9 @@ const tabPanes = new Map([...html.matchAll(/data-tab="([\w-]+)"/g)].map(m => [m[
 
 for (const r of routes) {
     const menu = menuItems.filter(m => m.section === r.section);
-    if (menu.length !== 1) {
+    if (r.menu === false) {
+        if (menu.length) errors.push(`dashboard.html: ${r.section} 标了 menu: false，不能有菜单项（实际 ${menu.length} 个）`);
+    } else if (menu.length !== 1) {
         errors.push(`dashboard.html: data-section="${r.section}" 的菜单项应有 1 个，实际 ${menu.length} 个`);
     } else if (menu[0].href !== r.path) {
         errors.push(`dashboard.html: 菜单 ${r.section} 的 href 是 ${menu[0].href}，路由表是 ${r.path}`);

@@ -27,7 +27,8 @@ public class DashboardController {
         "/pipeline-config",
         "/credentials",
         "/authentication",
-        "/security"
+        "/security",
+        "/inbox"
     })
     public String page() {
         return DASHBOARD;

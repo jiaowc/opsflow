@@ -26,6 +26,7 @@
     <script src="/js/i18n/messages/pipeline.js"></script>
     <script src="/js/i18n/messages/system.js"></script>
     <script src="/js/i18n/messages/security.js"></script>
+    <script src="/js/i18n/messages/inbox.js"></script>
     <script src="/js/routes.js"></script>
     <script>
         // 首屏只显示地址对应的区块（core.js 初始化完成前），避免先闪出别的页面；路由见 js/routes.js
@@ -89,6 +90,9 @@
                         </div>
                         <div id="inboxMessageList" class="inbox-message-list">
                             <div class="inbox-empty" data-i18n="header.inboxLoading">加载中...</div>
+                        </div>
+                        <div class="inbox-dropdown-footer">
+                            <button type="button" class="inbox-view-all" onclick="openInboxPageFromBell()" data-i18n="inbox.viewAll">查看全部</button>
                         </div>
                     </div>
                 </div>
@@ -903,6 +907,66 @@
                     </div>
                 </div>
 
+                <!-- 我的消息（站内信）：入口在铃铛下拉底部「查看全部」，不在左侧菜单 -->
+                <div id="inbox-section" class="content-section">
+                    <div class="section-header">
+                        <div>
+                            <h2 data-i18n="inbox.page.title">我的消息</h2>
+                            <div class="section-subtitle" data-i18n="inbox.page.subtitle">流水线结果、审批等通知。已读消息超过保留天数后会被自动清理，未读消息不会</div>
+                        </div>
+                        <div class="section-actions">
+                            <button class="btn-secondary" onclick="loadInboxPage()" data-i18n="common.refresh">刷新</button>
+                            <button class="btn-secondary" onclick="markAllInboxReadOnPage()" data-i18n="inbox.action.markAllRead">全部已读</button>
+                            <button class="btn-secondary" onclick="clearReadInbox()" data-i18n="inbox.action.clearRead">清空已读</button>
+                        </div>
+                    </div>
+                    <div class="task-toolbar inbox-toolbar">
+                        <div class="task-filter">
+                            <span id="inboxReadFilterLabel" data-i18n="inbox.filter.status">状态</span>
+                            <div class="inbox-read-filter" role="group" aria-labelledby="inboxReadFilterLabel">
+                                <button type="button" class="is-active" aria-pressed="true" data-inbox-read="" onclick="setInboxReadFilter('')" data-i18n="inbox.filter.all">全部</button>
+                                <button type="button" aria-pressed="false" data-inbox-read="0" onclick="setInboxReadFilter('0')" data-i18n="inbox.filter.unread">未读</button>
+                                <button type="button" aria-pressed="false" data-inbox-read="1" onclick="setInboxReadFilter('1')" data-i18n="inbox.filter.read">已读</button>
+                            </div>
+                        </div>
+                        <label class="task-filter">
+                            <span data-i18n="inbox.filter.type">类型</span>
+                            <select id="inboxTypeFilter" onchange="onInboxTypeFilterChange(this)">
+                                <option value="" data-i18n="inbox.filter.allTypes">全部类型</option>
+                                <option value="pipeline" data-i18n="inbox.type.pipeline">流水线</option>
+                                <option value="approval" data-i18n="inbox.type.approval">审批</option>
+                                <option value="system" data-i18n="inbox.type.system">系统</option>
+                            </select>
+                        </label>
+                        <label class="task-filter toolbar-search">
+                            <span data-i18n="common.search">搜索</span>
+                            <input type="text" id="inboxKeywordInput" maxlength="50" data-i18n-placeholder="inbox.filter.searchPlaceholder" placeholder="标题或内容"
+                                   oninput="onInboxKeywordInput(this)">
+                        </label>
+                        <div id="inboxBulkBar" class="inbox-bulk-bar" hidden>
+                            <span data-inbox-selected-count></span>
+                            <button type="button" class="btn-secondary btn-sm" onclick="batchReadInbox()" data-i18n="inbox.action.markRead">标为已读</button>
+                            <button type="button" class="btn-danger btn-sm" onclick="batchDeleteInbox()" data-i18n="common.delete">删除</button>
+                            <button type="button" class="inbox-bulk-clear" onclick="clearInboxSelection()" data-i18n="inbox.action.clearSelection">取消选择</button>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table inbox-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-check"><input type="checkbox" id="inboxSelectAll" data-i18n-title="inbox.selectAll" title="全选本页" onchange="toggleInboxSelectAll(this.checked)"></th>
+                                    <th data-i18n="inbox.col.title">标题</th>
+                                    <th class="inbox-col-type" data-i18n="inbox.col.type">类型</th>
+                                    <th class="inbox-col-time" data-i18n="inbox.col.time">时间</th>
+                                    <th class="col-actions" data-i18n="common.actions">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inboxPageList"></tbody>
+                        </table>
+                    </div>
+                    <div id="inboxPagePager"></div>
+                </div>
+
                 <!-- 统计信息区域 -->
                 <div id="statistics-section" class="content-section">
                     <div class="section-header">
@@ -977,6 +1041,7 @@
     <!-- 功能模块 -->
     <script src="/js/modules/pipeline.js"></script>
     <script src="/js/modules/inbox.js"></script>
+    <script src="/js/modules/inbox-page.js"></script>
     <script src="/js/modules/services.js"></script>
     <script src="/js/modules/projects.js"></script>
     <script src="/js/modules/environments.js"></script>
