@@ -6,6 +6,8 @@
 function stepTypeLabels() {
     return {
     checkout: t('stepdef.type.checkout'),
+    test: t('stepdef.type.test'),
+    code_scan: t('stepdef.type.codeScan'),
     build: t('stepdef.type.build'),
     docker_build: t('stepdef.type.dockerBuild'),
     push_image: t('stepdef.type.pushImage'),
@@ -19,13 +21,49 @@ function stepTypeLabels() {
     };
 }
 
-const CI_STEP_TYPES = ['checkout', 'build', 'docker_build', 'push_image', 'clean', 'clean_workspace'];
+// 只决定新建时预选的阶段：test 预选 CI，用户可改成 CD；code_scan 只能放 CI（见 STEP_TYPE_PHASES）
+const CI_STEP_TYPES = ['checkout', 'test', 'code_scan', 'build', 'docker_build', 'push_image', 'clean', 'clean_workspace'];
 const CD_STEP_TYPES = ['deploy', 'check_deploy', 'render_template', 'rollback', 'notify'];
 
 function stepContentFields() {
     const fields = {
     checkout: [
         { key: 'branch', label: t('stepdef.field.branch'), type: 'text', placeholder: t('stepdef.field.branchPlaceholder') }
+    ],
+    test: [
+        { key: 'codeSource', label: t('stepdef.field.codeSource'), type: 'select', defaultValue: 'workspace',
+          options: [
+              { value: 'workspace', label: t('stepdef.field.codeSourceWorkspace') },
+              { value: 'git', label: t('stepdef.field.codeSourceGit') },
+              { value: 'none', label: t('stepdef.field.codeSourceNone') }
+          ],
+          hint: t('stepdef.field.codeSourceHint') },
+        { key: 'testRepo', label: t('stepdef.field.testRepo'), type: 'text', required: true, showWhen: { codeSource: ['git'] },
+          placeholder: 'https://git.example.com/qa/api-tests.git', hint: t('stepdef.field.testRepoHint') },
+        { key: 'testBranch', label: t('stepdef.field.testBranch'), type: 'text', defaultValue: 'main', showWhen: { codeSource: ['git'] },
+          placeholder: 'main', hint: t('stepdef.field.testBranchHint') },
+        { key: 'testCommand', label: t('stepdef.field.testCommand'), type: 'textarea', rows: 4, required: true,
+          placeholder: 'mvn -B test',
+          hint: t('stepdef.field.variables') + '${serviceName} ${namespace} ${branch} ${imageTag} ${image} ${commitId}' + t('stepdef.field.qualityVariablesNote') },
+        { type: 'presets' },
+        { key: 'reportPaths', label: t('stepdef.field.reportPaths'), type: 'textarea', rows: 2,
+          placeholder: '**/target/surefire-reports/TEST-*.xml', hint: t('stepdef.field.reportPathsHint') },
+        { key: 'failMode', label: t('stepdef.field.failMode'), type: 'select', defaultValue: 'fail',
+          options: [
+              { value: 'fail', label: t('stepdef.field.failModeFail') },
+              { value: 'warn', label: t('stepdef.field.failModeWarn') }
+          ],
+          hint: t('stepdef.field.failModeHint') }
+    ],
+    code_scan: [
+        { key: 'componentId', label: t('stepdef.field.sonarComponent'), type: 'component-select', componentType: 'sonarqube', required: true,
+          hint: t('stepdef.field.sonarComponentHint') },
+        { key: 'scanCommand', label: t('stepdef.field.scanCommand'), type: 'textarea', rows: 3, required: true,
+          placeholder: 'sonar-scanner -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName}',
+          hint: t('stepdef.field.variables') + '${sonarHostUrl} ${serviceName} ${namespace} ${branch} ${commitId}' + t('stepdef.field.scanCommandNote') },
+        { type: 'presets' },
+        { key: 'waitQualityGate', label: t('stepdef.field.waitQualityGate'), type: 'checkbox', defaultValue: 'true',
+          checkboxLabel: t('stepdef.field.waitQualityGateLabel'), hint: t('stepdef.field.waitQualityGateHint') }
     ],
     build: [
         { key: 'buildCommand', label: t('stepdef.field.buildCommand'), type: 'textarea', rows: 3, placeholder: 'mvn clean package -DskipTests', required: true },
@@ -125,6 +163,186 @@ function availableStepContentFieldExtensions(stepType) {
 
 function hasStepContentFieldExtension(stepType) {
     return availableStepContentFieldExtensions(stepType).length > 0;
+}
+
+/**
+ * 「填入示例」：按步骤类型、阶段给出一组写法，点了用 values 覆盖对应的内容字段（值为空串时清空该字段）。
+ * 某个阶段没有单独的一组时用 ci 那组；noteKey 是点了以后显示在按钮下面的说明。
+ */
+const STEP_PRESETS = {
+    test: {
+        ci: [
+            { id: 'maven', name: 'Maven', values: { testCommand: 'mvn -B test', reportPaths: '**/target/surefire-reports/TEST-*.xml' } },
+            { id: 'gradle', name: 'Gradle', values: { testCommand: './gradlew test', reportPaths: '**/build/test-results/test/*.xml' } },
+            { id: 'npm', name: 'npm', values: { testCommand: 'npm test', reportPaths: '' } },
+            { id: 'go', name: 'Go', values: { testCommand: 'go test ./...', reportPaths: '' } }
+        ],
+        cd: [
+            { id: 'pytest', name: 'pytest', values: { testCommand: 'pytest --junitxml=reports/junit.xml --target-env=${namespace}', reportPaths: 'reports/junit.xml' } },
+            { id: 'newman', name: 'newman', values: { testCommand: 'newman run collection.json -e envs/${namespace}.json -r cli,junit --reporter-junit-export reports/junit.xml', reportPaths: 'reports/junit.xml' } },
+            { id: 'jmeter', name: 'JMeter', values: { testCommand: 'jmeter -n -t smoke.jmx -Jenv=${namespace} -l reports/result.jtl', reportPaths: '' },
+              noteKey: 'stepdef.preset.jmeterNote' }
+        ]
+    },
+    code_scan: {
+        ci: [
+            // 用完整插件坐标：sonar:sonar 短前缀要求 settings.xml 配了 org.sonarsource.scanner.maven 插件组，没配会报 No plugin found for prefix 'sonar'
+            { id: 'maven', name: 'Maven', values: { scanCommand: 'mvn -B -DskipTests verify org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName}' },
+              noteKey: 'stepdef.preset.sonarMavenJdkNote' },
+            { id: 'gradle', name: 'Gradle', values: { scanCommand: './gradlew sonar -x test -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName}' } },
+            { id: 'sonar-scanner', name: 'sonar-scanner', values: { scanCommand: 'sonar-scanner -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName} -Dsonar.sources=.' } }
+        ]
+    }
+};
+
+/** 只能放在某些阶段的步骤类型；后端保存时也会拒绝 */
+const STEP_TYPE_PHASES = {
+    code_scan: { phases: ['ci'], messageKey: 'stepdef.msg.codeScanCiOnly' }
+};
+
+/** 新建或换类型时，超时为空就预填的建议值（秒） */
+const STEP_DEFAULT_TIMEOUTS = {
+    code_scan: 900
+};
+
+function stepPresetsFor(stepType, phase) {
+    const group = STEP_PRESETS[stepType];
+    if (!group) return [];
+    return group[phase] || group.ci || [];
+}
+
+function renderStepPresetsInner(stepType, phase) {
+    const presets = stepPresetsFor(stepType, phase);
+    if (!presets.length) return '';
+    const buttons = presets.map(p => `<button type="button" class="btn-secondary btn-sm" data-preset="${escapeHtml(p.id)}"
+            onclick="applyStepPreset(this)">${escapeHtml(p.name)}</button>`).join('');
+    return `<span class="step-presets-label">${t('stepdef.preset.label')}</span>${/* html-safe: 已转义 */ buttons}`
+        + '<small class="step-presets-note" data-step-preset-note hidden></small>';
+}
+
+function stepFormPhase(form) {
+    const phaseSelect = form && form.querySelector('[name="phase"]');
+    return phaseSelect ? phaseSelect.value : 'ci';
+}
+
+function applyStepPreset(btn) {
+    const form = btn.closest('form');
+    const holder = btn.closest('[data-step-presets]');
+    if (!form || !holder) return;
+    const preset = stepPresetsFor(holder.getAttribute('data-step-type'), stepFormPhase(form))
+        .find(p => p.id === btn.getAttribute('data-preset'));
+    if (!preset) return;
+    Object.keys(preset.values).forEach(key => {
+        const input = form.querySelector(`[name="content_${key}"]`);
+        if (!input) return;
+        input.value = preset.values[key];
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const note = holder.querySelector('[data-step-preset-note]');
+    if (note) {
+        note.textContent = preset.noteKey ? t(preset.noteKey) : '';
+        note.hidden = !preset.noteKey;
+    }
+}
+window.applyStepPreset = applyStepPreset;
+
+/** 内容字段的显示条件（field.showWhen = { 控制字段 key: [取值…] }），取表单里控制字段的当前值 */
+function stepFieldVisible(field, readValue) {
+    if (!field.showWhen) return true;
+    return Object.keys(field.showWhen).every(key => field.showWhen[key].includes(readValue(key)));
+}
+
+function updateStepContentVisibility(form) {
+    if (!form) return;
+    const stepType = form.querySelector('[name="stepType"]')?.value;
+    const fields = stepContentFields()[stepType] || [];
+    const read = key => form.querySelector(`[name="content_${key}"]`)?.value || '';
+    fields.forEach(field => {
+        if (!field.showWhen) return;
+        const holder = form.querySelector(`[data-field-key="${CSS.escape(field.key)}"]`);
+        if (!holder) return;
+        const visible = stepFieldVisible(field, read);
+        holder.hidden = !visible;
+        holder.style.display = visible ? '' : 'none';
+    });
+}
+window.updateStepContentVisibility = updateStepContentVisibility;
+
+/** 阶段下拉变化：示例按钮换成该阶段的一组；只能放某些阶段的类型给出提示 */
+function onStepDefPhaseChange(selectEl) {
+    const form = selectEl.closest('form');
+    if (!form) return;
+    const stepType = form.querySelector('[name="stepType"]')?.value;
+    form.querySelectorAll('[data-step-presets]').forEach(holder => {
+        holder.innerHTML = renderStepPresetsInner(holder.getAttribute('data-step-type') || stepType, selectEl.value);
+    });
+    updateStepDefPhaseWarning(form);
+}
+window.onStepDefPhaseChange = onStepDefPhaseChange;
+
+function stepPhaseViolation(stepType, phase) {
+    const rule = STEP_TYPE_PHASES[stepType];
+    return rule && phase && !rule.phases.includes(phase) ? t(rule.messageKey) : '';
+}
+
+function updateStepDefPhaseWarning(form) {
+    const warning = form && form.querySelector('[data-phase-warning]');
+    if (!warning) return;
+    const text = stepPhaseViolation(form.querySelector('[name="stepType"]')?.value, stepFormPhase(form));
+    warning.textContent = text;
+    warning.hidden = !text;
+}
+
+function renderStepPhaseWarning() {
+    return '<small class="step-phase-warning" data-phase-warning hidden></small>';
+}
+
+/** 换类型时预填建议超时：只在超时为空时填；之前自动填的值没被改过就清掉 */
+function applyStepDefaultTimeout(form, stepType) {
+    const input = form && form.querySelector('[name="timeoutSeconds"]');
+    if (!input) return;
+    if (input.dataset.autoTimeout && input.value === input.dataset.autoTimeout) {
+        input.value = '';
+    }
+    delete input.dataset.autoTimeout;
+    const suggested = STEP_DEFAULT_TIMEOUTS[stepType];
+    if (suggested && !input.value) {
+        input.value = String(suggested);
+        input.dataset.autoTimeout = String(suggested);
+    }
+}
+
+/** 组件下拉（field.type = 'component-select'）：只列启用的、类型为 field.componentType 的组件 */
+async function loadStepComponentOptions(type) {
+    try {
+        const response = await fetch(`/api/component/options?type=${encodeURIComponent(type)}`);
+        if (response.ok) {
+            return (await response.json() || []).filter(c => !type || c.type === type);
+        }
+    } catch (e) {
+        console.error('Load components for step error:', e);
+    }
+    return [];
+}
+
+function renderStepComponentOptions(components, selectedId) {
+    const enabled = components.filter(c => c.status === 1 || c.status == null);
+    let html = `<option value="">${t('stepdef.component.select')}</option>`;
+    if (!enabled.length) {
+        html += `<option value="" disabled>${t('stepdef.component.none')}</option>`;
+    }
+    const current = selectedId == null ? '' : String(selectedId);
+    enabled.forEach(c => {
+        const selected = current === String(c.id) ? ' selected' : '';
+        html += `<option value="${escapeHtml(c.id)}"${selected}>${escapeHtml(c.name)}</option>`;
+    });
+    if (current && !enabled.some(c => String(c.id) === current)) {
+        const c = components.find(item => String(item.id) === current);
+        html += c
+            ? keptOptionHtml(current, t('common.optionDisabled', { name: c.name }), 'disabled')
+            : keptOptionHtml(current, t('common.optionMissing', { name: '#' + current }), 'missing');
+    }
+    return html;
 }
 
 let pipelineStepDefCache = [];
@@ -308,17 +526,31 @@ async function passStepTemplateVarChecks(root) {
     return window.passTemplateVarChecks(root);
 }
 
-async function buildStepContentFieldsHtml(stepType, contentConfig) {
+/**
+ * 渲染某种步骤的内容字段。phase 用于「填入示例」选哪一组（不传按 CI）。
+ * 每个字段外层带 data-field-key；有 showWhen 的字段按控制字段的取值显示或隐藏（updateStepContentVisibility）。
+ */
+async function buildStepContentFieldsHtml(stepType, contentConfig, phase) {
     contentConfig = contentConfig || {};
     const fields = stepContentFields()[stepType] || [];
     if (!fields.length) {
         return ('<div style="color:var(--text-3);font-size:13px;padding:8px 0;">' + t('stepdef.content.none') + '</div>');
     }
+    const valueOf = field => (contentConfig[field.key] != null ? String(contentConfig[field.key]) : (field.defaultValue || ''));
+    const readInitial = key => {
+        const ctrl = fields.find(f => f.key === key);
+        return ctrl ? valueOf(ctrl) : (contentConfig[key] || '');
+    };
     const parts = [];
     for (const field of fields) {
-        const value = contentConfig[field.key] != null ? contentConfig[field.key] : (field.defaultValue || '');
-        const required = field.required ? ' required' : '';
+        const value = valueOf(field);
+        const required = field.required && !field.showWhen ? ' required' : '';
         const fieldMark = field.required ? REQUIRED_MARK : '';
+        const hintHtml = field.hint ? `<small style="color:var(--text-3);">${escapeHtml(field.hint)}</small>` : '';
+        const visible = stepFieldVisible(field, readInitial);
+        const keyAttr = field.key
+            ? ` data-field-key="${escapeHtml(field.key)}"${visible ? '' : ' hidden style="display:none"'}`
+            : '';
         if (field.type === 'hint') {
             if (field.hideWhenExtended && hasStepContentFieldExtension(stepType)) {
                 continue;
@@ -330,11 +562,16 @@ async function buildStepContentFieldsHtml(stepType, contentConfig) {
             `);
             continue;
         }
+        if (field.type === 'presets') {
+            parts.push(`<div class="step-presets" data-step-presets data-step-type="${escapeHtml(stepType)}">`
+                + renderStepPresetsInner(stepType, phase || 'ci') + '</div>');
+            continue;
+        }
         if (field.type === 'template-select') {
             const templates = await loadStepTemplates(field.templateType);
             const emptyLabel = field.required ? t('stepdef.template.select') : t('stepdef.template.noLink');
             parts.push(`
-                <div class="form-item">
+                <div class="form-item"${keyAttr}>
                     <label>${escapeHtml(field.label)}${fieldMark}</label>
                     <select name="content_${escapeHtml(field.key)}" data-content-key="${escapeHtml(field.contentKey || '')}"
                             data-template-type="${escapeHtml(field.templateType || '')}"
@@ -343,6 +580,46 @@ async function buildStepContentFieldsHtml(stepType, contentConfig) {
                     </select>
                     <small style="color:var(--text-3);">${t('stepdef.template.hint')}</small>
                     ${field.templateType === 'service' ? renderServiceTypeNote(templates, value) : ''}
+                </div>
+            `);
+            continue;
+        }
+        if (field.type === 'component-select') {
+            const components = await loadStepComponentOptions(field.componentType);
+            parts.push(`
+                <div class="form-item"${keyAttr}>
+                    <label>${escapeHtml(field.label)}${fieldMark}</label>
+                    <select name="content_${escapeHtml(field.key)}"${required}>
+                        ${renderStepComponentOptions(components, value)}
+                    </select>
+                    ${hintHtml}
+                </div>
+            `);
+            continue;
+        }
+        if (field.type === 'select') {
+            const options = (field.options || []).map(opt =>
+                `<option value="${escapeHtml(opt.value)}"${String(opt.value) === value ? ' selected' : ''}>${escapeHtml(opt.label)}</option>`).join('');
+            parts.push(`
+                <div class="form-item"${keyAttr}>
+                    <label>${escapeHtml(field.label)}${fieldMark}</label>
+                    <select name="content_${escapeHtml(field.key)}" onchange="updateStepContentVisibility(this.form)"${required}>
+                        ${/* html-safe: 已转义 */ options}
+                    </select>
+                    ${hintHtml}
+                </div>
+            `);
+            continue;
+        }
+        if (field.type === 'checkbox') {
+            parts.push(`
+                <div class="form-item"${keyAttr}>
+                    <label>${escapeHtml(field.label)}</label>
+                    <label class="step-content-check">
+                        <input type="checkbox" name="content_${escapeHtml(field.key)}" value="true"${value === 'true' ? ' checked' : ''}>
+                        <span>${escapeHtml(field.checkboxLabel || field.label)}</span>
+                    </label>
+                    ${hintHtml}
                 </div>
             `);
             continue;
@@ -367,22 +644,22 @@ async function buildStepContentFieldsHtml(stepType, contentConfig) {
         if (field.type === 'textarea') {
             const textareaName = `content_${field.key}`;
             parts.push(`
-                <div class="form-item">
+                <div class="form-item"${keyAttr}>
                     <label>${escapeHtml(field.label)}${fieldMark}</label>
                     <textarea name="${textareaName}" rows="${escapeHtml(field.rows || 3)}" placeholder="${escapeHtml(field.placeholder || '')}"${required}>${escapeHtml(value)}</textarea>
-                    ${field.hint ? `<small style="color:var(--text-3);">${escapeHtml(field.hint)}</small>` : ''}
+                    ${hintHtml}
                     ${appendTemplateVarCheckHtml(textareaName, field.key)}
                 </div>
             `);
             continue;
         }
         parts.push(`
-            <div class="form-item">
+            <div class="form-item"${keyAttr}>
                 <label>${escapeHtml(field.label)}${fieldMark}</label>
                 <input type="text" name="content_${escapeHtml(field.key)}" value="${escapeHtml(value)}"
                        placeholder="${escapeHtml(field.placeholder || '')}"
                        style="width:100%;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:13px;"${required}>
-                ${field.hint ? `<small style="color:var(--text-3);">${escapeHtml(field.hint)}</small>` : ''}
+                ${hintHtml}
                 ${appendTemplateVarCheckHtml(`content_${field.key}`, field.key)}
             </div>
         `);
@@ -474,8 +751,10 @@ async function onStepDefTypeChange(selectEl) {
     if (phaseSelect && stepType) {
         phaseSelect.value = inferPhase(stepType);
     }
+    applyStepDefaultTimeout(form, stepType);
+    updateStepDefPhaseWarning(form);
     container.innerHTML = ('<div style="color:var(--text-3);font-size:13px;">' + t('stepdef.content.loading') + '</div>');
-    container.innerHTML = await buildStepContentFieldsHtml(stepType, {});
+    container.innerHTML = await buildStepContentFieldsHtml(stepType, {}, stepFormPhase(form));
     wireStepTemplateVarChecks(form);
 }
 
@@ -490,6 +769,8 @@ function collectStepDefFormData(form) {
     if (!name) { notify(t('stepdef.msg.nameRequired')); return null; }
     if (!stepType) { notify(t('stepdef.msg.typeRequired')); return null; }
     if (!phase) { notify(t('stepdef.msg.phaseRequired')); return null; }
+    const phaseViolation = stepPhaseViolation(stepType, phase);
+    if (phaseViolation) { notify(phaseViolation); return null; }
     if (timeoutSeconds !== null && (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 1)) {
         notify(t('stepdef.msg.timeoutInvalid'));
         return null;
@@ -497,7 +778,10 @@ function collectStepDefFormData(form) {
 
     const contentConfig = {};
     const fields = stepContentFields()[stepType] || [];
+    const readContent = key => form.querySelector(`[name="content_${key}"]`)?.value || '';
     for (const field of fields) {
+        // 按条件隐藏的字段（如测试代码来源不是测试仓库时的仓库地址）不校验、不保存
+        if (!field.key || !stepFieldVisible(field, readContent)) continue;
         let val;
         if (field.type === 'custom') {
             const holder = form.querySelector(`[data-content-custom="${CSS.escape(field.key)}"]`);
@@ -506,7 +790,7 @@ function collectStepDefFormData(form) {
         } else {
             const input = form.querySelector(`[name="content_${field.key}"]`);
             if (!input) continue;
-            val = (input.value || '').trim();
+            val = field.type === 'checkbox' ? (input.checked ? 'true' : 'false') : (input.value || '').trim();
         }
         if (field.required && !val) {
             notify(t('stepdef.msg.fieldRequired', { field: field.label }));
@@ -544,10 +828,11 @@ function showCreateStepDefModal() {
             </div>
             <div class="form-item">
                 <label>${t('stepdef.form.phase')}${REQUIRED_MARK}</label>
-                <select name="phase" required>
+                <select name="phase" required onchange="onStepDefPhaseChange(this)">
                     <option value="ci">${t('stepdef.phase.ci')}</option>
                     <option value="cd">${t('stepdef.phase.cd')}</option>
                 </select>
+                ${renderStepPhaseWarning()}
             </div>
             <div class="form-item"><label>${t('common.description')}</label><textarea name="description" rows="2"></textarea></div>
             <div class="form-item">
@@ -635,10 +920,11 @@ async function editStepDef(id) {
                 </div>
                 <div class="form-item">
                     <label>${t('stepdef.form.phase')}${REQUIRED_MARK}</label>
-                    <select name="phase" required>
+                    <select name="phase" required onchange="onStepDefPhaseChange(this)">
                         <option value="ci" ${def.phase === 'ci' ? 'selected' : ''}>${t('stepdef.phase.ci')}</option>
                         <option value="cd" ${def.phase === 'cd' ? 'selected' : ''}>${t('stepdef.phase.cd')}</option>
                     </select>
+                    ${renderStepPhaseWarning()}
                 </div>
                 <div class="form-item"><label>${t('common.description')}</label><textarea name="description" rows="2">${escapeHtml(def.description || '')}</textarea></div>
                 <div class="form-item">
@@ -654,7 +940,7 @@ async function editStepDef(id) {
                 </div>
                 <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:8px;">
                     <h4 style="margin:0 0 12px 0;">${t('stepdef.content.title')}</h4>
-                    <div id="stepDefContentFields">${await buildStepContentFieldsHtml(def.stepType, contentConfig)}</div>
+                    <div id="stepDefContentFields">${await buildStepContentFieldsHtml(def.stepType, contentConfig, def.phase)}</div>
                 </div>
             </form>
         `;
@@ -682,6 +968,7 @@ async function editStepDef(id) {
             }
         }, { size: 'ml' });
         wireStepTemplateVarChecks(document.getElementById('editStepDefForm'));
+        updateStepDefPhaseWarning(document.getElementById('editStepDefForm'));
     } catch (e) {
         notify((t('common.loadFailed') + ': ') + e.message);
     }

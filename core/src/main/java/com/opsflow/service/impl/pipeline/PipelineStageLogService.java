@@ -82,6 +82,7 @@ public class PipelineStageLogService {
         result.put("running", running);
         result.put("stepName", stage.getStepName());
         result.put("stepType", stage.getStepType());
+        result.put("report", PipelineStageReports.of(stage));
         result.put("logPath", stage.getLogPath());
 
         // 优先读文件日志

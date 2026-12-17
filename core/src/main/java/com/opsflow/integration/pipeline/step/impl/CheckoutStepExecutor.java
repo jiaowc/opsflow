@@ -25,10 +25,6 @@ import java.util.Set;
 @Component
 public class CheckoutStepExecutor implements StepExecutor {
 
-    /** 先清空全局/系统配置的 helper，再只使用本次的临时 store 文件 */
-    static final String CRED_HELPER_OPTS = "-c credential.helper= -c credential.helper=\"store --file=$CRED\"";
-    private static final String CRED_HEREDOC_EOF = "__OPSFLOW_GIT_CRED_EOF__";
-
     @Autowired
     private NodeCommandHelper nodeCommandHelper;
 
@@ -68,11 +64,10 @@ public class CheckoutStepExecutor implements StepExecutor {
             }
 
             String remoteWorkspace = WorkspacePathHelper.toRemoteShellPath(workspace);
-            String remoteParent = WorkspacePathHelper.toRemoteShellPath(parentPath(workspace));
+            String remoteParent = WorkspacePathHelper.toRemoteShellPath(GitSyncCommand.parentPath(workspace));
             boolean isTag = "tag".equalsIgnoreCase(stepParams.get("gitType"));
             // 仓库 URL 不带凭据：clone / set-url 写进 .git/config 的都是原始地址，
             // token 只写入本次命令的临时 credential store 文件，命令结束即删除
-            String repoQuoted = NodeCommandHelper.shellQuote(gitRepo);
             String credLine = gitCredentialService.buildCredentialStoreLine(gitRepo, componentId);
             String commitMarker = "__OPSFLOW_COMMIT_ID__=";
             String nodeDesc = nodeCommandHelper.describeBuildNode(context);
@@ -96,24 +91,7 @@ public class CheckoutStepExecutor implements StepExecutor {
 
             // 幂等拉取：复用已有仓库只做 fetch，然后强制切到远端最新提交并清理未跟踪文件，
             // 不依赖本地分支状态，远端强推、工作区残留改动都不会导致失败；被 .gitignore 忽略的构建缓存保留
-            String checkoutCommand = isTag
-                ? "git checkout -f --detach " + NodeCommandHelper.shellQuote("refs/tags/" + branch)
-                : "git checkout -f -B " + NodeCommandHelper.shellQuote(branch) + " " + NodeCommandHelper.shellQuote("refs/remotes/origin/" + branch);
-
-            String git = credLine != null ? "git " + CRED_HELPER_OPTS : "git";
-
-            // 存量工作区执行一次 set-url 即把旧的带凭据 URL 从 .git/config 中清洗掉
-            String command = "set -e; " + credentialSetup(credLine)
-                + "mkdir -p " + remoteParent + "; "
-                + "if [ ! -d " + remoteWorkspace + "/.git ]; then rm -rf " + remoteWorkspace + " && " + git + " clone --no-checkout -- " + repoQuoted + " " + remoteWorkspace + "; fi; "
-                + "cd " + remoteWorkspace + "; "
-                + "git remote set-url -- origin " + repoQuoted + "; "
-                + "rm -f .git/index.lock; "
-                + git + " fetch --prune --force --tags origin '+refs/heads/*:refs/remotes/origin/*'; "
-                + checkoutCommand + "; "
-                + "git reset --hard HEAD; "
-                + "git clean -ffd; "
-                + "printf '" + commitMarker + "' && git rev-parse HEAD";
+            String command = GitSyncCommand.build(gitRepo, remoteWorkspace, remoteParent, branch, isTag, credLine, commitMarker);
 
             NodeCommandHelper.CommandResult cmdResult = nodeCommandHelper.runOnBuildNode(context, command);
             StageLogHelper.appendCommandResult(logBuilder, context, cmdResult);
@@ -126,7 +104,7 @@ public class CheckoutStepExecutor implements StepExecutor {
                 return result;
             }
 
-            String commitId = extractCommitId(cmdResult.getOutput(), commitMarker);
+            String commitId = GitSyncCommand.extractCommitId(cmdResult.getOutput(), commitMarker);
             StageLogHelper.appendKv(logBuilder, context, "Commit ID", commitId);
             result.setLog(StageLogHelper.finalLog(context, logBuilder));
             result.getOutputData().put("commitId", commitId);
@@ -144,19 +122,9 @@ public class CheckoutStepExecutor implements StepExecutor {
         return result;
     }
 
-    /**
-     * 生成临时 credential store 的准备脚本：只有 mktemp 在 umask 077 的子 shell 里执行（文件 600），
-     * 不影响后续 checkout 出来的文件权限；EXIT trap 保证成功/失败都会删除。
-     * 存储行经过 URL 编码，不含换行和单引号，quoted heredoc 内不会发生变量展开。
-     */
+    /** 临时 credential store 的准备脚本，见 {@link GitSyncCommand#credentialSetup} */
     static String credentialSetup(String credLine) {
-        if (credLine == null) {
-            return "";
-        }
-        return "CRED=$(umask 077; mktemp); trap 'rm -f \"$CRED\"' EXIT; "
-            + "cat > \"$CRED\" <<'" + CRED_HEREDOC_EOF + "'\n"
-            + credLine + "\n"
-            + CRED_HEREDOC_EOF + "\n";
+        return GitSyncCommand.credentialSetup(credLine);
     }
 
     @Override
@@ -167,25 +135,5 @@ public class CheckoutStepExecutor implements StepExecutor {
     @Override
     public boolean supports(String stepType) {
         return "checkout".equalsIgnoreCase(stepType);
-    }
-
-    private String extractCommitId(String output, String marker) {
-        if (output == null) {
-            return "";
-        }
-        int idx = output.lastIndexOf(marker);
-        if (idx < 0) {
-            return "";
-        }
-        return output.substring(idx + marker.length()).trim();
-    }
-
-    private String parentPath(String path) {
-        String normalized = path == null ? "" : path.trim();
-        int slash = normalized.lastIndexOf('/');
-        if (slash <= 0) {
-            return ".";
-        }
-        return normalized.substring(0, slash);
     }
 }

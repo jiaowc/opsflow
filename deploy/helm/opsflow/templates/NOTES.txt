@@ -1,0 +1,29 @@
+OpsFlow {{ .Chart.AppVersion }} 已提交部署（release：{{ .Release.Name }}，命名空间：{{ .Release.Namespace }}）。
+
+1. 等待就绪（首次启动要建库，约 1～3 分钟）：
+   kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "opsflow.fullname" . }} --timeout=10m
+
+2. 访问：
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/
+{{- end }}
+{{- else }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "opsflow.fullname" . }} 8080:{{ .Values.service.port }}
+   然后打开 http://127.0.0.1:8080/
+{{- end }}
+   初始账号 admin / admin（公开的演示口令），首次登录后系统会强制要求修改。
+
+3. 务必备份凭据加密主密钥（Secret {{ .Values.secretKey.existingSecret }} 的 {{ .Values.secretKey.key }}）：
+   丢失或更换后，已保存的节点密码、钥匙串、组件凭据、kubeconfig 都无法解密。
+{{- if .Values.mysql.enabled }}
+
+注意：当前使用内置 MySQL（mysql.enabled=true），只适合测试和体验：
+   不做备份、单实例、不保证升级时的数据安全。生产请改用外部 MySQL（database.external）。
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+注意：persistence.enabled=false，流水线日志和品牌 Logo 放在临时目录，Pod 重建后丢失。
+{{- end }}
+
+升级会先停旧 Pod 再起新 Pod（单副本），期间正在执行的流水线会中断，请在维护窗口操作。

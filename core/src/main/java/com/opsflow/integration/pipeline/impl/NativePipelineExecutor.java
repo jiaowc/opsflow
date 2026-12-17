@@ -167,8 +167,7 @@ public class NativePipelineExecutor implements PipelineExecutor {
                     log.info("回滚任务跳过 CI 步骤 [{}]: {}", step.getStepName(), step.getStepType());
                     if (stageListener != null) {
                         String image = context.getParameters().get("imageFullName");
-                        stageListener.onStageSkipped(stepOrder, "回滚：跳过构建步骤，沿用镜像 "
-                            + (image != null ? image : "-"));
+                        stageListener.onStageSkipped(stepOrder, rollbackSkipReason(step.getStepType(), image));
                     }
                     continue;
                 }
@@ -223,7 +222,11 @@ public class NativePipelineExecutor implements PipelineExecutor {
                 context.setCurrentStepOrder(null);
 
                 if (!stepResult.getSuccess()) {
-                    // 步骤失败
+                    // 步骤失败：结果摘要（如测试失败数）仍要保存，供界面展示；outputData 不保存
+                    if (stageListener != null && stepResult.getReportData() != null
+                            && !stepResult.getReportData().isEmpty()) {
+                        stageListener.onStageOutputs(stepOrder, new HashMap<>(stepResult.getReportData()));
+                    }
                     result.setSuccess(false);
                     result.setErrorMessage(stepResult.getErrorMessage());
                     status.setStatus("FAILED");
@@ -236,8 +239,7 @@ public class NativePipelineExecutor implements PipelineExecutor {
                     stepOutputs.putAll(stepResult.getOutputData());
                 }
                 if (stageListener != null) {
-                    stageListener.onStageOutputs(stepOrder, stepResult.getOutputData() != null
-                        ? stepResult.getOutputData() : Collections.emptyMap());
+                    stageListener.onStageOutputs(stepOrder, savedOutputs(stepResult));
                 }
                 
                 log.info("步骤 [{}] 执行成功", step.getStepName());
@@ -461,7 +463,7 @@ public class NativePipelineExecutor implements PipelineExecutor {
     }
     
     /**
-     * 回滚时跳过的纯 CI 步骤（不重新拉代码/构建/推镜像）
+     * 回滚时跳过的步骤：纯 CI 步骤（不重新拉代码/构建/推镜像），以及测试和代码扫描
      */
     static boolean isCiOnlyStep(String stepType) {
         if (stepType == null) {
@@ -475,7 +477,36 @@ public class NativePipelineExecutor implements PipelineExecutor {
             || "docker_build".equals(t)
             || "docker-build".equals(t)
             || "push_image".equals(t)
-            || "push-image".equals(t);
+            || "push-image".equals(t)
+            // 测试（CI、CD 两个阶段都跳过：回滚是为了尽快恢复，测试代码比回滚到的版本新）和代码扫描
+            || "test".equals(t)
+            || "code_scan".equals(t);
+    }
+
+    /** 回滚时跳过某个步骤的说明，写进阶段日志 */
+    static String rollbackSkipReason(String stepType, String image) {
+        String t = stepType == null ? "" : stepType.trim().toLowerCase();
+        if ("test".equals(t) || "code_scan".equals(t)) {
+            return "回滚：跳过测试和代码扫描步骤（回滚是为了尽快恢复，测试代码比回滚到的版本新）";
+        }
+        return "回滚：跳过构建步骤，沿用镜像 " + (image != null ? image : "-");
+    }
+
+    /**
+     * 成功步骤要保存的输出：outputData 加上展示用的 reportData（reportData 不合并给后续步骤）
+     */
+    static Map<String, String> savedOutputs(StepExecutionResult stepResult) {
+        boolean noOutput = stepResult.getOutputData() == null || stepResult.getOutputData().isEmpty();
+        boolean noReport = stepResult.getReportData() == null || stepResult.getReportData().isEmpty();
+        if (noReport) {
+            return noOutput ? Collections.emptyMap() : stepResult.getOutputData();
+        }
+        Map<String, String> saved = new HashMap<>();
+        if (!noOutput) {
+            saved.putAll(stepResult.getOutputData());
+        }
+        saved.putAll(stepResult.getReportData());
+        return saved;
     }
 
     /**

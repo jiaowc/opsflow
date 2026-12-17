@@ -1,6 +1,6 @@
 # OpsFlow 部署文档
 
-本文介绍社区版的四种部署方式，以及上线前检查、备份与恢复、升级和常见问题。版本间的行为和接口变化见 [UPGRADE.md](../UPGRADE.md)。
+本文介绍社区版的五种部署方式，以及上线前检查、备份与恢复、升级和常见问题。版本间的行为和接口变化见 [UPGRADE.md](../UPGRADE.md)。
 
 ## 怎么选
 
@@ -10,8 +10,9 @@
 | [② docker 单服务](#docker-单服务) | Docker | 自己的 MySQL | 适合 |
 | [③ docker-compose 一体](#docker-compose-一体) | Docker + Compose V2 | Compose 自带一个 MySQL 容器 | 适合，单机部署推荐 |
 | [④ 体验镜像](#体验镜像all-in-one) | Docker | 容器内置 MySQL，带演示数据 | **不适合**：库和程序在同一个容器里，不能分开升级、备份和扩容 |
+| [⑤ Kubernetes（Helm）](#kuberneteshelm) | Kubernetes 1.29+、Helm 3.14+ | 自己的 MySQL（chart 内置的 MySQL 只用于测试） | 适合，单副本 |
 
-四种方式用的是同一个程序，库结构也相同。体验完想正式使用时，按 ①～③ 新部署一套即可，体验镜像里的演示数据不需要迁移。
+五种方式用的是同一个程序，库结构也相同。体验完想正式使用时，按 ①～③ 或 ⑤ 新部署一套即可，体验镜像里的演示数据不需要迁移。
 
 ①～③ 的部署包在每个版本的 [Releases](https://github.com/jiaowc/opsflow/releases) 页面下载，每个包旁边有 `.sha256` 校验文件：
 
@@ -20,13 +21,16 @@
 | `opsflow-<版本>.tar.gz` | `opsflow.jar`、`opsflow.sh`、`config/application.yml` | ① jar 包 |
 | `opsflow-docker-<版本>.tar.gz` | `opsflow-docker.sh`、`config/application.yml` | ② docker 单服务 |
 | `opsflow-compose-<版本>.tar.gz` | `docker-compose.yml`、`env.example` | ③ docker-compose 一体 |
+| `opsflow-<版本>.tgz` | Helm chart（与下面 OCI 仓库里的相同，给不能访问 ghcr 的环境离线安装） | ⑤ Kubernetes（Helm） |
 
 镜像由 CI 在发版时构建和发布，都支持 `linux/amd64` 和 `linux/arm64`：
 
 | 镜像 | 用途 |
 |---|---|
-| `ghcr.io/jiaowc/opsflow` | 程序镜像，用于 ② 和 ③ |
+| `ghcr.io/jiaowc/opsflow` | 程序镜像，用于 ②、③ 和 ⑤ |
 | `ghcr.io/jiaowc/opsflow-allinone` | 体验镜像，用于 ④ |
+
+Helm chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致，用于 ⑤。
 
 ### 镜像标签
 
@@ -89,7 +93,7 @@ spring:
 部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。
 
 ```bash
-tar xzf opsflow-1.0.0.tar.gz && cd opsflow-1.0.0
+tar xzf opsflow-1.1.0.tar.gz && cd opsflow-1.1.0
 vi config/application.yml     # 改数据库连接，见上一节
 chmod 600 config/application.yml
 ./opsflow.sh start
@@ -118,7 +122,7 @@ chmod 600 config/application.yml
 只跑程序容器，连接已有的 MySQL。部署目录里是启停脚本 `opsflow-docker.sh` 和配置 `config/application.yml`（和 jar 包是同一份配置）。
 
 ```bash
-tar xzf opsflow-docker-1.0.0.tar.gz && cd opsflow-docker-1.0.0
+tar xzf opsflow-docker-1.1.0.tar.gz && cd opsflow-docker-1.1.0
 vi config/application.yml     # 改数据库连接
 chmod 600 config/application.yml
 ./opsflow-docker.sh start
@@ -135,10 +139,24 @@ chmod 600 config/application.yml
 | 重启（按当前镜像和参数重建容器） | `./opsflow-docker.sh restart` |
 | 查看状态和健康检查 | `./opsflow-docker.sh status` |
 | 看日志 | `./opsflow-docker.sh logs` |
-| 导入部署目录 `images/` 里的镜像（离线安装包自带；本机已有该镜像时跳过） | `./opsflow-docker.sh load` |
+| 导入部署目录 `images/` 里 `docker save` 导出的镜像（本机已有该镜像时跳过；没有 `images/` 时什么都不做） | `./opsflow-docker.sh load` |
 | 首次部署：先 `load` 再 `start`（没有 `images/` 时等同 `start`） | `./opsflow-docker.sh install` |
 
 部署目录下有 `license/` 目录时，`start` 会把它只读挂到容器的 `/app/license`（需要 License 的发行版用；社区版部署包没有这个目录，不受影响）。
+
+服务器不能访问 `ghcr.io` 时，在一台能联网、**和服务器同架构**的机器上导出镜像，拷到部署目录的 `images/` 里，再用 `install` 导入并启动：
+
+```bash
+# 能联网的机器（版本号和部署包一致）
+docker pull ghcr.io/jiaowc/opsflow:1.1.0
+docker save -o opsflow-1.1.0.tar ghcr.io/jiaowc/opsflow:1.1.0
+
+# 服务器：解压部署包、改好配置后
+mkdir -p images && cp /path/to/opsflow-1.1.0.tar images/
+./opsflow-docker.sh install
+```
+
+镜像名和标签要和脚本里 `OPSFLOW_IMAGE` 的默认值一致，否则导入后脚本会提示找不到镜像。导出机和服务器架构不同时（如在 Mac M 系列上给 x86_64 服务器导出），`pull` 要加 `--platform linux/amd64`，并且导出机的 Docker 要用经典镜像存储：containerd 镜像存储（Docker 29 新装默认，Docker Desktop 的 Use containerd for pulling and storing images）下，拉到的其他架构镜像 `docker save` 时会找不到。
 
 可调的环境变量：`OPSFLOW_IMAGE`（默认是部署包对应版本的镜像）、`OPSFLOW_PORT`（默认 8080）、`OPSFLOW_CONTAINER`（默认 `opsflow`）、`JAVA_OPTS`。容器设置了 `--restart unless-stopped`，Docker 重启后自动拉起。
 
@@ -149,7 +167,7 @@ chmod 600 config/application.yml
 一条命令拉起 **MySQL + OpsFlow** 两个容器，适合单机部署。需要 Docker Engine 20+（或 Docker Desktop）带 Compose V2，建议可用内存 ≥ 2GB。
 
 ```bash
-tar xzf opsflow-compose-1.0.0.tar.gz && cd opsflow-compose-1.0.0
+tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
 cp env.example .env && chmod 600 .env
 vi .env                       # 改两个数据库密码，必须在第一次启动前改
 docker compose up -d
@@ -244,6 +262,117 @@ docker exec -it opsflow-allinone mysql opsflow
 ```
 
 停止时入口脚本会先停应用、再正常关闭 MySQL。`docker stop` 默认只等 10 秒，建议 `docker stop -t 60 opsflow-allinone`（Compose 示例里已设 `stop_grace_period: 1m`）。即使被强杀，下次启动 InnoDB 也会自动恢复。
+
+---
+
+## Kubernetes（Helm）
+
+chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.1.0`。
+
+### 限制与要求
+
+- **只能单副本**：会话保存在进程内存，流水线在进程内执行，日志写本地盘，定时清理每个副本都会跑。所以 chart 固定 1 个副本，用 `Recreate` 方式更新：**升级、改配置都会先停旧 Pod 再起新 Pod，期间正在执行的流水线会中断**，请在维护窗口操作。
+- Kubernetes 1.29 及以上，Helm 3.14 及以上（Helm 4 也可以）。
+- 一个能动态创建 `ReadWriteOnce` 卷的 StorageClass（默认 10Gi，放流水线日志和品牌 Logo）。
+- **外部 MySQL 8.0**，字符集 `utf8mb4`，建库方法见上文「准备数据库」。chart 里的内置 MySQL（`mysql.enabled=true`）只用于测试和体验，不做备份，不保证升级时的数据安全。
+- 默认以镜像里的 `opsflow` 用户（uid/gid 999）非 root 运行，满足 Pod Security Standards 的 `restricted` 级别，命名空间可以开 `restricted` 强制。
+- 应用不访问所在集群的 API，默认不挂载 ServiceAccount 令牌。部署目标集群的 kubeconfig 在页面上录入，加密保存在数据库里。
+
+### 1. 建命名空间和 Secret
+
+chart 不生成主密钥和外部数据库口令，安装前先建好 Secret。缺少主密钥的 Secret 时，chart 会拒绝安装：主密钥要是落在 Pod 的临时目录里，Pod 重建后已保存的凭据就都解不开了。
+
+```bash
+kubectl create namespace opsflow
+# 可选：开启 Pod 安全标准 restricted 级别
+kubectl label namespace opsflow pod-security.kubernetes.io/enforce=restricted
+
+# 凭据加密主密钥：Base64 编码的 32 字节。务必另外备份，丢失后已保存的凭据无法解密
+kubectl -n opsflow create secret generic opsflow-secret-key \
+  --from-literal=secret-key="$(openssl rand -base64 32)"
+
+# 数据库口令
+kubectl -n opsflow create secret generic opsflow-db --from-literal=db-password='<口令>'
+
+# 可选：Git Webhook 校验密钥，不建则关闭 Webhook
+kubectl -n opsflow create secret generic opsflow-webhook --from-literal=webhook-secret="$(openssl rand -hex 32)"
+```
+
+从 Docker Compose 或 jar 迁移过来时，主密钥**必须用原来的**，不要新生成：
+
+- 原来用 `./data/secret.key` 的，直接把文件做成 Secret（文件里是 Base64 文本，可以原样使用）：`kubectl -n opsflow create secret generic opsflow-secret-key --from-file=secret-key=data/secret.key`；
+- 原来用 `OPSFLOW_SECRET_KEY` 环境变量的，用同一个值。
+
+### 2. 写配置并安装
+
+`my-values.yaml` 示例：
+
+```yaml
+database:
+  external:
+    host: mysql.example.internal
+    port: 3306
+    name: opsflow
+    username: opsflow
+    existingSecret: opsflow-db
+secretKey:
+  existingSecret: opsflow-secret-key
+webhookSecret:
+  existingSecret: opsflow-webhook     # 不用 Webhook 就删掉这两行
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: ops.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: ops-example-com-tls
+      hosts:
+        - ops.example.com
+```
+
+```bash
+helm install opsflow oci://ghcr.io/jiaowc/charts/opsflow --version <版本> -n opsflow -f my-values.yaml
+kubectl -n opsflow rollout status deployment/opsflow --timeout=10m
+helm test opsflow -n opsflow      # 从集群内访问 /api/health
+```
+
+不能访问 ghcr 时，从 Releases 下载 `opsflow-<版本>.tgz`，把上面的 `oci://…` 换成这个文件：`helm install opsflow ./opsflow-<版本>.tgz -n opsflow -f my-values.yaml`；镜像先导入自己的镜像仓库，再用 `image.repository` 和 `imagePullSecrets` 指过去。
+
+首次启动要建表，1～3 分钟后就绪。浏览器打开后初始账号 **admin / admin**，首次登录会被要求修改密码。不用 Ingress 时，用 `kubectl -n opsflow port-forward svc/opsflow 8080:8080` 后打开 <http://127.0.0.1:8080>。
+
+只想体验时，可以用内置 MySQL，不用准备外部库和数据库 Secret（口令由 chart 随机生成，保存在 Secret `opsflow-mysql`）：
+
+```bash
+helm install opsflow oci://ghcr.io/jiaowc/charts/opsflow --version <版本> -n opsflow \
+  --set secretKey.existingSecret=opsflow-secret-key --set mysql.enabled=true
+```
+
+### 3. 说明
+
+- **探针**：启动和就绪探针走 `/api/health`（含数据库检查），存活探针只检查 8080 端口。数据库短暂故障时 Pod 会从 Service 摘掉，但不会因此被反复重启。首次建库和迁移最长等 5 分钟（`probes.startup`）。
+- **Ingress**：ingress-nginx 默认会传 `X-Forwarded-Host`，不需要额外配置。如果你们的入口改写了 `Host`、又不传 `X-Forwarded-Host`，页面上的写操作会被来源校验拒绝，这时设置 `allowedOrigins`（如 `https://ops.example.com`）。上传文件上限是单个 1MB、整个请求 2MB，入口的请求体大小限制不要小于这个值（ingress-nginx 默认 1m，可加注解 `nginx.ingress.kubernetes.io/proxy-body-size: 4m`）。
+- **日志**：应用日志只输出到标准输出，用 `kubectl logs` 查看，或由集群的日志采集收集。`/app/logs` 是一个 emptyDir，只放内存溢出时的堆转储。
+- **工作区**：流水线里的「本机执行」步骤在 `~/opsflow`（容器内 `/app/opsflow`）下工作，默认在容器的可写层，Pod 重建后清空。确实要在 OpsFlow 所在的 Pod 里构建时，用 `workspace.persistence.enabled=true` 给它单独挂一块盘；一般建议在构建节点上执行。
+- **资源**：默认请求 250m CPU / 768Mi 内存，内存上限 1Gi，堆 `-Xmx512m`。调大堆时要同步调大 `resources.limits.memory`，大约多留 400Mi 给堆外内存。
+- **其他配置**：没有单独配置项的应用参数，可以用 `extraEnv` 按 Spring 的环境变量写法传入，例如构建记录保留天数 `OPSFLOW_RETENTION_RECORDDAYS=90`。
+- **卸载**：`helm uninstall opsflow -n opsflow` 默认保留数据卷 `opsflow-data`（以及内置 MySQL 的数据卷和口令 Secret），重新安装时会接着用。确认不要数据了，再手动 `kubectl -n opsflow delete pvc ...`。
+
+### 4. 从 Docker Compose 迁移
+
+1. 在原环境备份数据库和 `./data`（见[备份与恢复](#备份与恢复)），停掉原来的应用。
+2. 把数据库导入 Kubernetes 能访问到的 MySQL（或直接让 chart 连原来的库）。
+3. 用原来的主密钥建 Secret（见上面第 1 步），然后安装 chart。
+4. 把流水线日志和品牌 Logo 拷进数据卷（不拷也能用，只是看不到历史构建的完整日志和自定义 Logo）：
+
+   ```bash
+   pod="$(kubectl -n opsflow get pod -l app.kubernetes.io/name=opsflow,app.kubernetes.io/component=server -o name | head -1)"
+   tar -C data -cf - pipeline-logs branding | kubectl -n opsflow exec -i "$pod" -- tar -C /app/data -xf -
+   ```
+
+注意：主密钥以 Secret 为准。数据卷里就算带着旧的 `secret.key` 文件，只要 Secret 里的主密钥不同，应用就会用 Secret 里的，旧密钥加密的凭据都会解不开，而且启动时不会报错，要到用凭据时才发现。所以第 3 步一定要用原来的主密钥。
 
 ---
 
@@ -413,6 +542,15 @@ docker run -d --name opsflow-allinone -p 8080:8080 \
   -v opsflow-allinone-data:/data ghcr.io/jiaowc/opsflow-allinone:<新版本>
 ```
 
+Kubernetes（Helm）：备份数据库后执行 `helm upgrade`，chart 版本就是程序版本。会先停旧 Pod 再起新 Pod，期间服务不可用、正在执行的流水线会中断：
+
+```bash
+helm upgrade opsflow oci://ghcr.io/jiaowc/charts/opsflow --version <新版本> -n opsflow -f my-values.yaml
+kubectl -n opsflow rollout status deployment/opsflow --timeout=10m
+```
+
+升级后有问题可以 `helm rollback opsflow -n opsflow` 回到上一个版本：数据库迁移只增不改，旧版本程序能在新库结构上启动。个别版本的迁移有不兼容的改动时，[UPGRADE.md](../UPGRADE.md) 里会写明，这种情况要用升级前的数据库备份回退。
+
 每个版本的行为和接口变化、需要提前处理的事项，见 [UPGRADE.md](../UPGRADE.md)，升级前务必看一遍。
 
 企业版和社区版库结构相同，换镜像即可升级或回退，数据保留。企业版的功能和获取方式见 <https://www.opslink.cn>。
@@ -445,6 +583,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 \
 | `deploy/jar/opsflow.sh` | jar 包启停脚本 |
 | `deploy/docker/opsflow-docker.sh` | docker 单服务启停脚本 |
 | `deploy/compose/` | docker-compose 一体的 `docker-compose.yml` 和 `env.example` |
+| `deploy/helm/opsflow/` | Helm chart（⑤），配置项见其中的 README；`deploy/helm/tests/` 是 `scripts/dev/check-helm.sh` 用的测试 values |
 | `config/application.yml` | 程序配置，见 [config/README.md](../../config/README.md) |
 | `scripts/release/package-deploy.sh` | 生成 Release 上的部署包（CI 发版时调用） |
 | `scripts/release/lib-release.sh` | 打包脚本共用的函数（替换默认镜像） |

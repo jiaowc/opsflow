@@ -46,6 +46,17 @@ public class PipelineStageDTO {
     private String errorMessage;
     
     /**
+     * 步骤类型（如 build、test、code_scan）
+     */
+    private String stepType;
+
+    /**
+     * 步骤结果摘要（测试通过/失败数、质量门禁结果等），只有成功或失败的阶段才有，其他为 null。
+     * 来自阶段输出里 report. 开头的键，结构见 PipelineStageReports。
+     */
+    private java.util.Map<String, Object> report;
+
+    /**
      * 子阶段列表
      */
     private List<PipelineStageDTO> subStages;

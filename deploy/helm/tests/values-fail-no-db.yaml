@@ -1,0 +1,3 @@
+# 预期渲染失败：未启用内置库又没填外部库地址
+secretKey:
+  existingSecret: opsflow-secret-key

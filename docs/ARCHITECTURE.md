@@ -98,10 +98,14 @@ OpsFlow 用自己的原生 Pipeline 执行，不依赖 Jenkins 等外部 CI。
 | `DeployStepExecutor` | 部署 |
 | `CheckDeployStepExecutor` | 检查部署状态 |
 | `RollbackStepExecutor` | 回滚 |
+| `TestStepExecutor` | 测试（CI、CD 阶段通用；JUnit 报告由 `report/JUnitReportParser` 汇总） |
+| `CodeScanStepExecutor` | 代码扫描（SonarQube；Token 经 `ShellSecrets` 写临时文件进环境变量，输出脱敏） |
 | `CleanStepExecutor`、`CleanWorkspaceStepExecutor` | 清理 |
 | `NotifyStepExecutor` | 通知（外部通道走 `JobNotifyExtension`，社区版没有外部通道） |
 
 新增步骤类型：实现 `StepExecutor`（`supports(stepType)` + `execute(...)`），注册成 Spring Bean 即可被执行器发现。
+
+测试、代码扫描步骤把结果放在 `StepExecutionResult.reportData`（键以 `report.` 开头），成功、失败都存进阶段输出 `build_job_stage.output_data`，但不合并给后续步骤；查询时由 `PipelineStageReports` 转成阶段的 `report` 字段。
 
 ### 3.4 构建节点和 SSH
 

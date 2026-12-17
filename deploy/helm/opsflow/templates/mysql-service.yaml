@@ -1,0 +1,17 @@
+{{- if .Values.mysql.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "opsflow.mysql.fullname" . }}
+  labels:
+    {{- include "opsflow.mysql.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+      protocol: TCP
+  selector:
+    {{- include "opsflow.mysql.selectorLabels" . | nindent 4 }}
+{{- end }}

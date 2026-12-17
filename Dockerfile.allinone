@@ -68,9 +68,12 @@ COPY --from=jre /opt/java/openjdk /opt/java/openjdk
 
 WORKDIR /app
 
+# 运行用户 opsflow 的 uid/gid 固定为 998（原来由 useradd -r 自动分配，值也是 998；999 已被底镜像的 mysql 用户占用）：
+# 已有数据卷（/data）的属主依赖这个值，换底镜像时不能变
+ARG OPSFLOW_UID=998
 # 数据库文件、应用数据、日志统一放在 /data，挂一个卷即可全部持久化
-RUN groupadd -r opsflow \
-    && useradd -r -g opsflow -d /app -s /sbin/nologin opsflow \
+RUN groupadd -r -g "${OPSFLOW_UID}" opsflow \
+    && useradd -r -l -u "${OPSFLOW_UID}" -g opsflow -d /app -s /sbin/nologin opsflow \
     && mkdir -p /data/mysql /data/app /data/logs /app/config \
     && ln -s /data/app /app/data \
     && ln -s /data/logs /app/logs \

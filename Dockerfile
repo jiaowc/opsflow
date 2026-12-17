@@ -34,6 +34,9 @@ LABEL maintainer="OpsFlow" \
 
 WORKDIR /app
 
+# 运行用户 opsflow 的 uid/gid 固定为 999（原来由 useradd -r 自动分配，值也是 999）：
+# Helm chart 的 runAsUser / fsGroup 和已有数据卷的属主都依赖这个值，换基础镜像时不能变
+ARG OPSFLOW_UID=999
 # curl 只用于健康检查；git 供平台执行 git ls-remote 取分支 / Tag（通用 Git 组件，以及 GitLab、GitHub 接口失败时的退回）。
 # 不固定版本：基础镜像随安全更新变化，固定的版本从源里下架后会导致无法重建
 # hadolint ignore=DL3008
@@ -41,8 +44,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl git \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /app/config /app/logs /app/data \
-    && groupadd -r opsflow \
-    && useradd -r -g opsflow -d /app -s /sbin/nologin opsflow \
+    && groupadd -r -g "${OPSFLOW_UID}" opsflow \
+    && useradd -r -l -u "${OPSFLOW_UID}" -g opsflow -d /app -s /sbin/nologin opsflow \
     && chown -R opsflow:opsflow /app
 
 COPY --from=build /build/app/target/opsflow.jar /app/opsflow.jar
