@@ -95,6 +95,19 @@ async function openInboxMessage(id, linkPath) {
 }
 window.openInboxMessage = openInboxMessage;
 
+// 铃铛下拉底部「查看全部」：打开「我的消息」页（/inbox）。有未保存的改动时先确认
+function openInboxPageFromBell() {
+    const panel = document.getElementById('inboxDropdown');
+    if (panel) panel.style.display = 'none';
+    const href = '/inbox';
+    if (typeof navigateToHref === 'function' && typeof sectionOfHref === 'function' && sectionOfHref(href)) {
+        afterLeaveConfirmed(() => navigateToHref(href));
+    } else {
+        window.location.href = href;
+    }
+}
+window.openInboxPageFromBell = openInboxPageFromBell;
+
 async function markAllInboxRead() {
     try {
         const resp = await fetch('/api/inbox/read-all', { method: 'POST' });

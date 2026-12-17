@@ -37,6 +37,7 @@ class BuildRetentionAuditDaysTest {
         // 构建日志和构建记录不在这里测
         ReflectionTestUtils.setField(retention, "logDays", 0);
         ReflectionTestUtils.setField(retention, "recordDays", 0);
+        ReflectionTestUtils.setField(retention, "inboxReadDays", 0);
         when(auditLogMapper.delete(any())).thenReturn(7);
         when(auditLogMapper.selectCount(any())).thenReturn(9L);
     }

@@ -197,7 +197,7 @@ CI（`.github/workflows/ci.yml`）只手动运行：推送、打 tag、提 PR �
 | image | 选分支时运行：构建程序镜像和体验镜像（只构建 amd64，验证能构建，不推送） |
 | image-release | 选 `v*` tag 时运行：构建双架构并发布。和 image 调用同一份 `.github/workflows/image.yml` |
 | release | 只在选 `v*` tag 运行时执行：打包 jar，生成三个部署包，上传到该 tag 的 GitHub Release |
-| chart | 只在选 `v*` tag 运行时执行，等 image-release 和 release：`helm package` 后推送到 `oci://ghcr.io/<owner>/charts/opsflow`，chart 包 `opsflow-<版本>.tgz` 和 `.sha256` 也上传到该 Release。第一次推送后 ghcr 上的 `charts/opsflow` 包默认私有，要在 GitHub 网页的包设置里改为公开 |
+| chart | 只在选 `v*` tag 运行时执行，等 image-release 和 release：`helm package` 后由 `scripts/release/push-chart.sh` 推送到 `oci://ghcr.io/<owner>/charts/opsflow`：ghcr 偶尔对刚写入的清单读回 404（报 `failed to perform "Tag" on destination ... not found`，清单已推上去、只差 tag），所以失败时对同一个包重试，最多 5 次、间隔 10/20/30/40 秒，推完再按版本号拉一次核对；这个错误不要靠重跑任务补救，重跑会重新打包得到新的 digest。chart 包 `opsflow-<版本>.tgz` 和 `.sha256` 也上传到该 Release。第一次推送后 ghcr 上的 `charts/opsflow` 包默认私有，要在 GitHub 网页的包设置里改为公开 |
 
 ### 前端测试（`scripts/dev/run-frontend-tests.js`）
 
@@ -302,7 +302,7 @@ node scripts/dev/check-global-names.js
 |---|---|
 | `check-i18n.js` | 中英文文案的 key 一一对应；列出各文件剩余的硬编码中文行数（`-v` 打印具体行，`--strict <文件>` 要求指定文件不能有硬编码中文）；中文文案按 `scripts/dev/copy-rules.json` 检查术语和标点（禁用词如「商业版」「钥匙串」「模板」「Job」，中文后用全角冒号，中英文之间加空格），确需例外的 key 写进该文件的 `allow` 并注明原因 |
 | `check-html-escape.js` | 拼进 HTML 的表达式是否都转义了：模板字面量里的 `${...}`、和 HTML 字符串用 `+` 拼接的表达式。`escapeHtml(...)`、`encodeURIComponent(...)`、数值、字面量等视为安全。另外两条：`showModal`、`openInstancePanel` 这类约定由调用方转义的接口，参数不含标签也按 HTML 检查（接口登记在脚本的 `HTML_SINK_CALLS`）；内联事件属性（`onclick="..."` 等）里的参数要写成 `${escapeHtml(JSON.stringify(x))}`，`'${escapeHtml(x)}'` 挡不住引号跳出 JS 字符串，引号里只允许数字类属性 |
-| `check-routes.js` | 以 `js/routes.js` 为准，核对路由表本身、`dashboard.html` 的菜单和区块、标题文案、loader 函数、`DashboardController` 的转发路径 |
+| `check-routes.js` | 以 `js/routes.js` 为准，核对路由表本身、`dashboard.html` 的菜单和区块（`menu: false` 的页面不能有菜单项）、标题文案、loader 函数、`DashboardController` 的转发路径 |
 | `check-required-mark.js` | 必填项的标签带 `${REQUIRED_MARK}`，输入框带 `required`（或 `aria-required="true"`），星号、`required` 和提交时的校验一致 |
 | `check-global-names.js` | 不同脚本的顶层 `function` / `let` / `const` / `var` / `class` 不能同名。页面脚本共用一个全局作用域，同名函数会被后加载的悄悄覆盖（企业版扩展脚本和核心脚本之间尤其要注意），同名的 `let` / `const` 会让后加载的脚本报错 |
 

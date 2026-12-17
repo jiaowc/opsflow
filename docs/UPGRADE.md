@@ -2,6 +2,13 @@
 
 升级步骤见 [部署文档「升级」](deployment/DEPLOYMENT.md#升级)：备份数据库和 `./data` → 换新版本 → 启动时自动迁移。本文只列**行为和接口的变化**。
 
+## 1.2.0（2026-12-17）
+
+- **站内信「我的消息」页和自动清理已读站内信**（社区版、企业版，不涉及数据库变化）：铃铛下拉底部「查看全部」进入「我的消息」页，可以筛选、分页、批量标为已读、批量删除、清空已读，见 [使用文档「站内信」](USAGE.md#85-站内信)。新增接口 `GET /api/inbox/page`、`POST /api/inbox/read`、`POST /api/inbox/delete`、`POST /api/inbox/clear-read`，只作用于当前用户自己的消息；已有的 `/api/inbox/list`、`/unread-count`、`/{id}/read`、`/read-all` 不变。
+  - **新配置 `opsflow.retention.inbox-read-days`，默认 180**：每天的保留策略清理会删除标为已读超过这么多天的站内信，未读消息不会被自动删除。**升级后第一次清理（默认当天 03:30）就会删掉 180 天前已读的站内信**，不想删就在 `application.yml` 的 `opsflow.retention` 下设 `inbox-read-days: 0`（或环境变量 `OPSFLOW_RETENTION_INBOX_READ_DAYS=0`）后重启。`opsflow.retention.enabled: false` 时同样不清理。
+  - `POST /api/system/retention`（含 `dryRun=true` 预览）的返回新增 `inboxReadDays`、`deletedInboxMessages` 两个键（只增不改）。
+  - **回退**：换回旧版本即可，不需要处理数据；已被清理或在页面上删除的站内信不能恢复。
+
 ## 1.1.0（2026-12-17）
 
 - **新增流水线步骤「测试」（`test`）和「代码扫描」（`code_scan`）**（社区版、企业版）：测试步骤可放在 CI 阶段跑单元测试，也可放在 CD 阶段跑部署后的接口 / 冒烟测试，可读取 JUnit XML 报告；代码扫描步骤对接新的组件类型「SonarQube」，默认等待质量门禁，Token 经环境变量 `SONAR_TOKEN` 传入，不进日志。结果存在已有的阶段输出（`build_job_stage.output_data` 的 `report.*` 键）里，**不涉及数据库变化**，默认流水线不变。用法见 [使用文档「测试与代码扫描」](USAGE.md#测试与代码扫描)。

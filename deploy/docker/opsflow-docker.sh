@@ -23,7 +23,7 @@
 #   START_TIMEOUT      等待启动成功的秒数，默认 120
 set -euo pipefail
 
-OPSFLOW_IMAGE="${OPSFLOW_IMAGE:-ghcr.io/jiaowc/opsflow:1.1.0}"
+OPSFLOW_IMAGE="${OPSFLOW_IMAGE:-ghcr.io/jiaowc/opsflow:1.2.0}"
 OPSFLOW_CONTAINER="${OPSFLOW_CONTAINER:-opsflow}"
 OPSFLOW_PORT="${OPSFLOW_PORT:-8080}"
 JAVA_OPTS="${JAVA_OPTS:--Xms256m -Xmx512m}"

@@ -735,7 +735,8 @@ body.error-page {
     right: 0;
     top: calc(100% + 8px);
     width: 360px;
-    max-height: 420px;
+    /* 头部 + 列表（最高 360px）+ 底部「查看全部」 */
+    max-height: 464px;
     background: #fff;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -795,6 +796,191 @@ body.error-page {
     text-align: center;
     color: var(--text-4);
     font-size: 13px;
+}
+
+/* 铃铛下拉底部：「查看全部」打开「我的消息」页 */
+.inbox-dropdown-footer {
+    border-top: 1px solid var(--border-soft);
+}
+
+.inbox-view-all {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+}
+
+.inbox-view-all:hover {
+    background: var(--bg-subtle);
+}
+
+.inbox-view-all:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+/* 「我的消息」页：已读状态三段切换，选中的一段用主色底 */
+.inbox-read-filter {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.inbox-read-filter button {
+    padding: 6px 14px;
+    border: 0;
+    background: var(--bg-card);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.inbox-read-filter button + button {
+    border-left: 1px solid var(--border-strong);
+}
+
+.inbox-read-filter button:hover:not(.is-active) {
+    background: var(--bg-subtle);
+}
+
+.inbox-read-filter button.is-active {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.inbox-read-filter button:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
+/* 勾选后出现在工具栏右侧：已选条数 + 批量操作 */
+.inbox-bulk-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+}
+
+.inbox-bulk-bar[hidden] {
+    display: none;
+}
+
+.inbox-bulk-clear {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    cursor: pointer;
+}
+
+.inbox-bulk-clear:hover {
+    color: var(--text-1);
+    text-decoration: underline;
+}
+
+.inbox-table .col-check {
+    width: 36px;
+    text-align: center;
+}
+
+.inbox-table .col-check input {
+    margin: 0;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.inbox-table .inbox-col-type {
+    width: 96px;
+}
+
+.inbox-table .inbox-col-time {
+    width: 170px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* 标题按钮：未读的加粗并在前面放一个主色圆点 */
+.inbox-title-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-2);
+    font-size: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.inbox-title-btn:hover .inbox-title-text {
+    color: var(--primary);
+    text-decoration: underline;
+}
+
+.inbox-title-btn:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.inbox-row.is-unread .inbox-title-btn {
+    color: var(--text-1);
+    font-weight: 600;
+}
+
+.inbox-unread-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+.inbox-row.is-expanded > td {
+    border-bottom-color: transparent;
+}
+
+/* 展开的内容：纯文本，保留换行 */
+.inbox-detail-row > td {
+    padding-top: 0;
+}
+
+.inbox-detail {
+    padding: 10px 12px;
+    border-left: 3px solid var(--primary-soft-border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-subtle);
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.inbox-detail-empty {
+    color: var(--text-4);
+}
+
+.inbox-page-empty {
+    padding: 40px 12px !important;
+    text-align: center;
+    color: var(--text-4);
+}
+
+.inbox-page-empty.is-error {
+    color: var(--danger-text);
 }
 
 /* 主体布局 */

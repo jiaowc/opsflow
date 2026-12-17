@@ -17,6 +17,7 @@
 //   movedTabs   已搬到别的页面的旧页签：{ 旧页签: 新页面 section }，打开 <path>#<旧页签> 时改到新页面；
 //               写成 'section#动作' 时同时把动作交给新页面（同 aliasIntents）
 //   home        访问 / 或未知地址时显示的页面，只能有一个
+//   menu        写 false 表示左侧菜单里没有这个页面，入口在别处（如铃铛下拉的「查看全部」）；没有菜单项时不按菜单的权限码拦截
 // ============================================
 window.OPSFLOW_CORE_ROUTES = Object.freeze([
     { section: 'statistics', path: '/statistics', titleKey: 'menu.statistics', loader: 'loadStatistics', home: true },
@@ -33,5 +34,7 @@ window.OPSFLOW_CORE_ROUTES = Object.freeze([
         movedTabs: { 'pipeline-view': 'pipeline#manage-views' } },
     { section: 'credentials-config', path: '/credentials', titleKey: 'menu.credentials', defaultTab: 'keychain' },
     { section: 'auth-config', path: '/authentication', titleKey: 'menu.auth', defaultTab: 'ldap', aliases: ['/ldap'] },
-    { section: 'security-config', path: '/security', titleKey: 'menu.security', defaultTab: 'two-factor' }
+    { section: 'security-config', path: '/security', titleKey: 'menu.security', defaultTab: 'two-factor' },
+    // 我的消息（站内信）：只能看和管理自己的消息，所有登录用户都能进；入口在铃铛下拉底部
+    { section: 'inbox', path: '/inbox', titleKey: 'inbox.page.title', loader: 'loadInboxPage', menu: false }
 ].map(Object.freeze));

@@ -101,6 +101,8 @@ opsflow:
     # 操作审计保留天数（默认值）。在页面或接口 PUT /api/system/retention/audit 设置过的优先，改了这里不生效；
     # 设置的值存在数据库 system_config（retention.auditDays），恢复按这里用 PUT {"reset":true}
     audit-days: 180
+    # 已读站内信保留天数，按标为已读的时间算；超期的删除，未读消息不会被自动删除
+    inbox-read-days: 180
 
 logging:
   level:
