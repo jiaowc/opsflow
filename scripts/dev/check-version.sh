@@ -12,6 +12,7 @@
 #   3. Dockerfile 的 ARG OPSFLOW_VERSION 不能写具体版本
 #   4. 本项目镜像引用（opsflow*:x.y.z，如 compose 默认值）的版本 = VERSION
 #   5. 私有仓库：VERSION = community/VERSION；CI tag 构建时 tag = v<VERSION>
+#   6. Helm chart（deploy/helm/opsflow/Chart.yaml；私有仓库查 community/ 里的）的 version、appVersion = VERSION
 # 不检查：UPGRADE 升级说明（含历史版本段落）、docs/licensing/（功能边界说明）、*.env.example（不读）。
 set -euo pipefail
 
@@ -91,6 +92,16 @@ if [ "$LAYOUT" = "私有仓库" ]; then
 fi
 if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "${GITHUB_REF_NAME:-}" != "v$VERSION" ]; then
   err "tag ${GITHUB_REF_NAME:-} 与 VERSION $VERSION 不一致，应为 v$VERSION"
+fi
+
+# 6. Helm chart
+chart=deploy/helm/opsflow/Chart.yaml
+[ "$LAYOUT" = "私有仓库" ] && chart="community/$chart"
+if [ -f "$chart" ]; then
+  chart_version="$(sed -n 's/^version:[[:space:]]*//p' "$chart" | tr -d '"[:space:]')"
+  chart_app="$(sed -n 's/^appVersion:[[:space:]]*//p' "$chart" | tr -d '"[:space:]')"
+  [ "$chart_version" = "$VERSION" ] || err "$chart 的 version 是 ${chart_version:-空}，应为 $VERSION"
+  [ "$chart_app" = "$VERSION" ] || err "$chart 的 appVersion 是 ${chart_app:-空}，应为 $VERSION"
 fi
 
 if [ "$fail" -ne 0 ]; then

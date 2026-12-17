@@ -727,7 +727,9 @@ public class PipelineJobQueryService {
         PipelineStageDTO dto = new PipelineStageDTO();
         dto.setId(String.valueOf(stage.getId()));
         dto.setName(stage.getStepName());
+        dto.setStepType(stage.getStepType());
         dto.setStatus(mapStageStatus(stage.getStatus()));
+        dto.setReport(PipelineStageReports.of(stage));
         dto.setDurationMillis(stage.getDurationMs());
         dto.setDurationText(formatDuration(stage.getDurationMs()));
         if (stage.getStartTime() != null) {

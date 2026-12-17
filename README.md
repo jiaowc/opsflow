@@ -10,7 +10,7 @@ OpsFlow 是一个开源的 CI/CD 平台：接入 Git 仓库、镜像仓库和 Ku
 
 ## 功能特性
 
-- **流水线**：原生 Pipeline，内置拉代码、编译、构建镜像、推送镜像、渲染模版、部署、检查部署状态、回滚等步骤；支持流水线模版和自定义步骤
+- **流水线**：原生 Pipeline，内置拉代码、编译、测试、代码扫描（SonarQube）、构建镜像、推送镜像、渲染模版、部署、检查部署状态、回滚等步骤；支持流水线模版和自定义步骤
 - **构建与部署**：通过 SSH 接入构建节点和部署节点，构建 Docker 镜像推送到镜像仓库（Harbor、Docker Registry v2 兼容仓库），部署到 Kubernetes 集群
 - **任务管理**：工作视图、作业列表、构建历史、阶段实时日志、重新构建
 - **部署与回滚**：生产和非生产环境都可部署，按历史构建的镜像回滚（按权限码控制）
@@ -29,6 +29,7 @@ OpsFlow 采用 Open Core 模式：社区版提供完整可用的 CI/CD 核心，
 | 项目 / 服务 / 环境 / 集群 / 节点管理 | ✅ | ✅ |
 | 凭据与集成：凭据、组件接入（Git / 镜像仓库 / K8s） | ✅ | ✅ |
 | 流水线：构建、部署、日志、模版、自定义步骤 | ✅ | ✅ |
+| 测试（单元测试、部署后测试）、代码扫描（SonarQube 质量门禁）步骤 | ✅ | ✅ |
 | 生产与非生产环境的部署和回滚（按权限码控制） | ✅ | ✅ |
 | Git Webhook 自动构建 | ✅ | ✅ |
 | 本地账号、LDAP 登录、RADIUS 登录、OIDC 登录、角色权限（RBAC） | ✅ | ✅ |
@@ -50,10 +51,11 @@ OpsFlow 采用 Open Core 模式：社区版提供完整可用的 CI/CD 核心，
 
 | 系列 | 首个版本 | 最新版本 | 状态 |
 | --- | --- | --- | --- |
-| 1.0 | 1.0.0（2026-12-15） | 1.0.0 | 维护中（当前版本） |
+| 1.1 | 1.1.0（2026-12-17） | 1.1.0 | 维护中（当前版本） |
+| 1.0 | 1.0.0（2026-12-15） | 1.0.0 | 不再维护，请升级到 1.1 |
 
 - 只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0）；只维护最新版本，旧版本发现的问题在新版本里修复，请升级到最新版本。
-- 镜像标签：`1.0` 跟随 1.0 系列的最新修复版，`1.0.0` 固定不变，`latest` 是最新版本。正式环境用 `1.0` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
+- 镜像标签：`1.1` 跟随 1.1 系列的最新修复版，`1.1.0` 固定不变，`latest` 是最新版本。正式环境用 `1.1` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
 - 各版本的变化见 [Releases](https://github.com/jiaowc/opsflow/releases) 和 [升级说明](docs/UPGRADE.md)；最新代码在 `main` 分支，各版本用 tag `vX.Y.Z` 标记。
 
 ## 技术栈
@@ -91,7 +93,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 -v opsflow-allinone-data:/dat
 # 首次启动约 1 分钟，打开 http://localhost:8080
 ```
 
-`latest` 是最新发布版，正式环境请用系列标签 `1.0` 或固定版本，见上面的「支持的版本」。
+`latest` 是最新发布版，正式环境请用系列标签 `1.1` 或固定版本，见上面的「支持的版本」。
 
 镜像支持 `linux/amd64` 和 `linux/arm64`。拉取不了 ghcr.io 时可以从源码自己构建：`docker build -f Dockerfile.allinone --build-arg OPSFLOW_VERSION="$(cat VERSION)" -t ghcr.io/jiaowc/opsflow-allinone:"$(cat VERSION)" .`
 
@@ -112,7 +114,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 -v opsflow-allinone-data:/dat
 jar 包和 docker 单服务只改 `config/application.yml` 里的数据库连接，然后用脚本启停：
 
 ```bash
-tar xzf opsflow-1.0.0.tar.gz && cd opsflow-1.0.0
+tar xzf opsflow-1.1.0.tar.gz && cd opsflow-1.1.0
 vi config/application.yml && chmod 600 config/application.yml   # 改库地址、账号、密码
 ./opsflow.sh start                     # 另有 stop / restart / status；会自动建好 data/、logs/
 ```
@@ -120,12 +122,18 @@ vi config/application.yml && chmod 600 config/application.yml   # 改库地址�
 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.0.0.tar.gz && cd opsflow-compose-1.0.0
+tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
 cp env.example .env && vi .env           # 改两个数据库密码
 docker compose up -d
 ```
 
 浏览器打开 `http://<服务器地址>:8080`，初始账号 `admin` / `admin`，首次登录会被要求修改密码。上线检查清单、systemd、反向代理、备份与升级见 [部署文档](docs/deployment/DEPLOYMENT.md)。
+
+已有 Kubernetes 集群时也可以用 Helm 部署（单副本，连外部 MySQL；先建主密钥和数据库口令的 Secret，见 [部署文档「Kubernetes（Helm）」](docs/deployment/DEPLOYMENT.md#kuberneteshelm)）：
+
+```bash
+helm install opsflow oci://ghcr.io/jiaowc/charts/opsflow --version <版本> -n opsflow -f my-values.yaml
+```
 
 ### 从源码运行（开发）
 

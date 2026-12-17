@@ -6,11 +6,13 @@
 #   日常只跑与改动相关的测试文件（每个文件约半分钟）：
 #   scripts/dev/ci-local.sh --test core/src/test/js/xxx.test.js   只跑指定的前端测试文件（可写多个，不跑 5 个检查）
 #   scripts/dev/ci-local.sh lint                check-version.sh + check-image-git.sh + check-package-deploy.sh + shellcheck + hadolint
+#   scripts/dev/ci-local.sh helm                Helm chart 检查：check-helm.sh + 企业版 ee/repo/scripts/check-helm.sh（在本机跑，需要本机装 helm、ruby；
+#                                               kubeconform 没装时跳过 schema 校验，CI 里会跑）
 #
 #   全量很慢（Apple 芯片上前端约 21 分钟、后端 20 分钟以上），一般交给 GitHub CI：
 #   scripts/dev/ci-local.sh frontend            前端：5 个 check-*.js + 全部前端测试
 #   scripts/dev/ci-local.sh backend             后端：mvn -B -ntp verify
-#   scripts/dev/ci-local.sh                     全部：lint + frontend + backend（不带参数时）
+#   scripts/dev/ci-local.sh                     全部：lint + helm + frontend + backend（不带参数时）
 #   scripts/dev/ci-local.sh lint frontend       可以写多项
 #
 # 选项：
@@ -90,7 +92,7 @@ while [ "$#" -gt 0 ]; do
       usage
       exit 0
       ;;
-    lint | frontend | backend | all)
+    lint | helm | frontend | backend | all)
       groups+=("$1")
       shift
       ;;
@@ -111,16 +113,17 @@ fi
 # 要跑的项（按顺序）
 items=()
 if [ "${#tests[@]}" -gt 0 ]; then
-  [ "${#groups[@]}" -eq 0 ] || die "--test 只跑指定的前端测试文件，不能再写 lint / frontend / backend / all"
+  [ "${#groups[@]}" -eq 0 ] || die "--test 只跑指定的前端测试文件，不能再写 lint / helm / frontend / backend / all"
   items=(frontend-tests)
 else
   [ "${#groups[@]}" -gt 0 ] || groups=(all)
   for g in "${groups[@]}"; do
     case "$g" in
       lint) items+=(check-version shellcheck hadolint) ;;
+      helm) items+=(helm) ;;
       frontend) items+=(frontend-checks frontend-tests) ;;
       backend) items+=(backend) ;;
-      all) items+=(check-version shellcheck hadolint frontend-checks frontend-tests backend) ;;
+      all) items+=(check-version shellcheck hadolint helm frontend-checks frontend-tests backend) ;;
     esac
   done
 fi
@@ -175,7 +178,7 @@ hash="$(shasum -a 256 "$DOCKERFILE" 2>/dev/null || sha256sum "$DOCKERFILE")"
 image="$IMAGE_REPO:${hash:0:12}"
 need_container=0
 for it in "${items[@]}"; do
-  [ "$it" = hadolint ] || need_container=1
+  [ "$it" = hadolint ] || [ "$it" = helm ] || need_container=1
 done
 if [ "$need_container" -eq 1 ]; then
   if [ "$rebuild" -eq 1 ] || ! docker image inspect "$image" >/dev/null 2>&1; then
@@ -226,8 +229,20 @@ run_hadolint() {
   return "$status"
 }
 
+# Helm chart 检查在本机跑（容器镜像里没装 helm）：与两个 workflow 的 helm job 相同的两个脚本
+run_helm() {
+  local status=0
+  command -v helm >/dev/null 2>&1 || { echo "本机没装 helm（CI 用的版本见 .github/workflows/ci.yml 的 helm job）"; return 2; }
+  bash "$src/scripts/dev/check-helm.sh" || status=1
+  if [ -f "$src/ee/repo/scripts/check-helm.sh" ]; then
+    bash "$src/ee/repo/scripts/check-helm.sh" || status=1
+  fi
+  return "$status"
+}
+
 label() {
   case "$1" in
+    helm) echo "Helm chart" ;;
     frontend-checks) echo "前端检查" ;;
     frontend-tests) echo "前端测试" ;;
     backend) echo "后端" ;;
@@ -244,6 +259,8 @@ for it in "${items[@]}"; do
   status=0
   if [ "$it" = hadolint ]; then
     run_hadolint || status=$?
+  elif [ "$it" = helm ]; then
+    run_helm || status=$?
   else
     run_in_container "$it" "${rel_tests[@]+"${rel_tests[@]}"}" || status=$?
   fi

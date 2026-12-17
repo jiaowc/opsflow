@@ -1,0 +1,191 @@
+{{- include "opsflow.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "opsflow.fullname" . }}
+  labels:
+    {{- include "opsflow.labels" . | nindent 4 }}
+spec:
+  # 只支持单副本（见 values.yaml 开头的说明）
+  replicas: 1
+  revisionHistoryLimit: 5
+  # 先停旧 Pod 再起新 Pod：数据盘是 ReadWriteOnce，且两个实例同时跑会重复执行定时任务
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "opsflow.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "opsflow.selectorLabels" . | nindent 8 }}
+        {{- /* 去掉和选择器同名的键：重复键会被严格的 YAML 解析拒绝，改选择器标签也会让 Deployment 选不中 Pod */}}
+        {{- with omit .Values.podLabels "app.kubernetes.io/name" "app.kubernetes.io/instance" "app.kubernetes.io/component" }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "opsflow.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.automountServiceAccountToken }}
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if .Values.mysql.enabled }}
+      initContainers:
+        # 等内置 MySQL 能连上再启动应用，避免首次安装时应用先起、连不上库反复重启
+        - name: wait-mysql
+          image: {{ include "opsflow.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - bash
+            - -c
+            - |
+              for i in $(seq 1 120); do
+                if (exec 3<>/dev/tcp/{{ include "opsflow.mysql.fullname" . }}/3306) 2>/dev/null; then
+                  echo "MySQL 已就绪"; exit 0
+                fi
+                echo "等待 MySQL（${i}/120）..."; sleep 5
+              done
+              echo "等待 MySQL 超时"; exit 1
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      {{- end }}
+      containers:
+        - name: opsflow
+          image: {{ include "opsflow.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            - name: JAVA_OPTS
+              value: {{ .Values.javaOpts | quote }}
+            - name: DB_URL
+              value: {{ include "opsflow.dbUrl" . | quote }}
+            {{- if .Values.mysql.enabled }}
+            - name: DB_USERNAME
+              value: {{ .Values.mysql.username | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "opsflow.mysql.secretName" . }}
+                  key: mysql-password
+            {{- else }}
+            - name: DB_USERNAME
+              value: {{ .Values.database.external.username | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.external.existingSecret }}
+                  key: {{ .Values.database.external.passwordKey }}
+            {{- end }}
+            - name: OPSFLOW_DB_MIGRATE
+              value: {{ .Values.database.migrateOnStartup | quote }}
+            - name: OPSFLOW_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secretKey.existingSecret }}
+                  key: {{ .Values.secretKey.key }}
+            {{- if .Values.webhookSecret.existingSecret }}
+            - name: OPSFLOW_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.webhookSecret.existingSecret }}
+                  key: {{ .Values.webhookSecret.key }}
+            {{- end }}
+            {{- if .Values.allowedOrigins }}
+            - name: OPSFLOW_ALLOWED_ORIGINS
+              value: {{ .Values.allowedOrigins | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          # 存活只看端口：/api/health 含数据库检查，数据库短暂故障不应导致应用被反复重启
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: logs
+              mountPath: /app/logs
+            {{- if .Values.workspace.persistence.enabled }}
+            - name: workspace
+              mountPath: /app/opsflow
+            {{- end }}
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "opsflow.dataClaimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: logs
+          emptyDir:
+            sizeLimit: {{ .Values.logsVolume.sizeLimit }}
+        {{- if .Values.workspace.persistence.enabled }}
+        - name: workspace
+          persistentVolumeClaim:
+            claimName: {{ include "opsflow.workspaceClaimName" . }}
+        {{- end }}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

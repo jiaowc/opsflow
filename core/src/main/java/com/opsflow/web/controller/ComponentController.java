@@ -18,6 +18,8 @@ import com.opsflow.spi.ComponentTypeProvider;
 import com.opsflow.spi.ResourceReferenceChecker;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.opsflow.integration.sonar.SonarQubeAuth;
+import com.opsflow.integration.sonar.SonarQubeConnectionTester;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -60,6 +62,9 @@ public class ComponentController {
 
     @Autowired
     private ImageRegistryService imageRegistryService;
+
+    @Autowired
+    private SonarQubeConnectionTester sonarQubeConnectionTester;
 
     /** 扩展提供的组件类型（type → 实现）；社区版为空 */
     private final Map<String, ComponentTypeProvider> typeProviders = new LinkedHashMap<>();
@@ -170,7 +175,7 @@ public class ComponentController {
     /**
      * 下拉选项：仅返回 id / 名称 / 类型 / 地址 / 状态，不含认证配置（服务表单选择 Git 组件用）
      */
-    @RequiresPermission({"credential:manage", "service:view", "service:manage"})
+    @RequiresPermission({"credential:manage", "service:view", "service:manage", "pipeline_config:manage"})
     @GetMapping("/options")
     public List<Map<String, Object>> options(@RequestParam(required = false) String type) {
         QueryWrapper<Component> wrapper = new QueryWrapper<>();
@@ -345,6 +350,15 @@ public class ComponentController {
             // 通用 Git（Gitee、GitCode、Gitea 等）没有统一的 API：只检测地址可达，不要求凭据、也不发凭据
             if (GitComponentTypes.isGeneric(component.getType())) {
                 return testGenericGitReachable(component.getUrl().trim());
+            }
+
+            // SonarQube：允许「无需认证」（只检测服务可用），配了 Token 再校验 Token
+            if (component.getType() != null && SonarQubeAuth.COMPONENT_TYPE.equalsIgnoreCase(component.getType().trim())) {
+                String token = componentAuthQueryService.hasAuth(component)
+                    ? SonarQubeAuth.resolveToken(componentAuthQueryService.resolveAuthType(component),
+                        componentAuthQueryService.resolveAuthConfig(component))
+                    : null;
+                return sonarQubeConnectionTester.test(component.getUrl().trim(), token);
             }
 
             // 扩展提供的组件类型（如企业版配置中心）由各自实现检测

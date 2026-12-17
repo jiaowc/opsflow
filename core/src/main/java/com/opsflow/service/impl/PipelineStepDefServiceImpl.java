@@ -35,6 +35,9 @@ public class PipelineStepDefServiceImpl implements PipelineStepDefService {
     @Autowired
     private StepDefaultTimeout stepDefaultTimeout;
 
+    @Autowired
+    private com.opsflow.dao.mapper.ComponentMapper componentMapper;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -105,7 +108,12 @@ public class PipelineStepDefServiceImpl implements PipelineStepDefService {
         REQUIRED_CONTENT.put("push_image", new String[][]{{"dockerPushCommand", "docker push 命令"}});
         REQUIRED_CONTENT.put("render_template", new String[][]{{"deploymentTemplateId", "Deployment 模版"}});
         REQUIRED_CONTENT.put("notify", new String[][]{{"message", "消息内容"}});
+        REQUIRED_CONTENT.put("test", new String[][]{{"testCommand", "测试命令"}});
+        REQUIRED_CONTENT.put("code_scan", new String[][]{{"componentId", "SonarQube 组件"}, {"scanCommand", "扫描命令"}});
     }
+
+    private static final java.util.Set<String> TEST_CODE_SOURCES = java.util.Set.of("workspace", "git", "none");
+    private static final java.util.Set<String> TEST_FAIL_MODES = java.util.Set.of("fail", "warn");
 
     /** 新建和修改都是整体提交，必填项缺了就拒绝；名称、类型、阶段保存 trim 后的值，内容项原样保存 */
     private void validate(PipelineStepDefDTO request) {
@@ -126,6 +134,50 @@ public class PipelineStepDefServiceImpl implements PipelineStepDefService {
                 }
             }
         }
+        validateQualitySteps(request.getStepType(), request.getPhase(), request.getContentConfig());
+        if ("code_scan".equals(request.getStepType())) {
+            checkSonarQubeComponent(request.getContentConfig().get("componentId"));
+        }
+    }
+
+    /** 代码扫描选的组件要存在且是 SonarQube 类型（界面下拉只列 SonarQube，直接调接口时也拦住） */
+    private void checkSonarQubeComponent(String componentIdRaw) {
+        com.opsflow.dao.model.Component component = null;
+        try {
+            component = componentMapper.selectById(Long.valueOf(componentIdRaw.trim()));
+        } catch (NumberFormatException e) {
+            // 按不存在处理
+        }
+        if (component == null) {
+            throw new BusinessException("SonarQube 组件不存在，请重新选择");
+        }
+        String type = component.getType() != null ? component.getType().trim() : "";
+        if (!com.opsflow.integration.sonar.SonarQubeAuth.COMPONENT_TYPE.equalsIgnoreCase(type)) {
+            throw new BusinessException("所选组件「" + component.getName() + "」不是 SonarQube 组件");
+        }
+    }
+
+    /** 测试、代码扫描步骤的取值校验（与执行器的校验一致，保存时先拦住） */
+    private static void validateQualitySteps(String stepType, String phase, Map<String, String> content) {
+        Map<String, String> c = content != null ? content : java.util.Collections.emptyMap();
+        if ("test".equals(stepType)) {
+            String source = textOr(c.get("codeSource"), "workspace");
+            if (!TEST_CODE_SOURCES.contains(source)) {
+                throw new BusinessException("测试代码来源只能是 workspace、git 或 none");
+            }
+            if ("git".equals(source) && !org.springframework.util.StringUtils.hasText(c.get("testRepo"))) {
+                throw new BusinessException("测试代码来源为测试仓库时，测试仓库地址不能为空");
+            }
+            if (!TEST_FAIL_MODES.contains(textOr(c.get("failMode"), "fail"))) {
+                throw new BusinessException("测试不通过时的处理只能是 fail 或 warn");
+            }
+        } else if ("code_scan".equals(stepType) && !"ci".equalsIgnoreCase(phase)) {
+            throw new BusinessException("代码扫描只能放在 CI 阶段");
+        }
+    }
+
+    private static String textOr(String value, String defaultValue) {
+        return org.springframework.util.StringUtils.hasText(value) ? value.trim().toLowerCase() : defaultValue;
     }
 
     /**

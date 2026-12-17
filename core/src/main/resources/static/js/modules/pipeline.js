@@ -1264,7 +1264,7 @@ function renderMiniStagesForJob(job) {
             </span>
             ${stages.map(stage => `
                 <div class="pipeline-mini-stage"
-                     title="${escapeHtml(stage.name || '')} · ${escapeHtml(stage.durationText || '-')}"
+                     title="${escapeHtml(stage.name || '')} · ${escapeHtml(stage.durationText || '-')}${escapeHtml(pipelineStageReportTitleSuffix(stage))}"
                      data-pipeline-action="stage-log"
                      data-job-id="${escapeHtml(buildId)}"
                      data-stage-id="${escapeHtml(stage.id)}"
@@ -1765,6 +1765,136 @@ function pipelineStageElapsedMillis(stage, now) {
     return Math.max(0, Number(stage.durationMillis) || 0);
 }
 
+// ---------- 质量步骤（测试、代码扫描）的阶段结果：stage.report / 日志接口的 report（接口约定 quality-steps-api.md §2） ----------
+
+const PIPELINE_REPORT_GATES = ['OK', 'ERROR', 'NONE', 'UNKNOWN'];
+
+function pipelineReportCountsKnown(report) {
+    return ['passed', 'failed', 'skipped'].every(k => report[k] != null && Number.isFinite(Number(report[k])));
+}
+
+function pipelineReportGateKey(report) {
+    const gate = String(report.gate || '').toUpperCase();
+    return PIPELINE_REPORT_GATES.includes(gate) ? gate : 'UNKNOWN';
+}
+
+/** 结果的一句话文字（用于 title，纯文本）；没有可显示的结果返回空串 */
+function pipelineStageReportText(report) {
+    if (!report || typeof report !== 'object') return '';
+    if (report.kind === 'test') {
+        if (pipelineReportCountsKnown(report)) {
+            return t('pipeline.report.testSummary', {
+                passed: Number(report.passed), failed: Number(report.failed), skipped: Number(report.skipped)
+            });
+        }
+        return t(report.reportsMissing ? 'pipeline.report.reportsMissing' : 'pipeline.report.noReport');
+    }
+    if (report.kind === 'code_scan') {
+        return t('pipeline.report.gate.' + pipelineReportGateKey(report));
+    }
+    return '';
+}
+
+/** 阶段段、列表小阶段格的 title 后缀：「 · 通过 125 · 失败 2 · 跳过 3」 */
+function pipelineStageReportTitleSuffix(stage) {
+    const text = pipelineStageReportText(stage && stage.report);
+    return text ? ' · ' + text : '';
+}
+
+/**
+ * 通过 / 失败 / 跳过三个数字。compact：阶段卡片里用符号（✓ ✗ ⊘，完整说明在 title）；否则用文字（日志弹窗）。
+ * 「只提示不中断」且有失败时失败数加 is-warn（黄色），阶段本身仍是成功。
+ */
+function renderPipelineReportCounts(report, compact) {
+    const warn = report.mode === 'warn' && Number(report.failed) > 0;
+    const item = (key, symbol, extra) => {
+        const n = Number(report[key]);
+        const label = t('pipeline.report.' + key);
+        const cls = `stage-report-num is-${key}${n > 0 ? ' has-value' : ''}${extra || ''}`;
+        return compact
+            ? `<span class="${cls}" title="${escapeHtml(label)} ${n}"><span aria-hidden="true">${/* html-safe: 固定符号 */ symbol}</span>${n}</span>`
+            : `<span class="${cls}">${escapeHtml(label)} <strong>${n}</strong></span>`;
+    };
+    return item('passed', '✓') + item('failed', '✗', warn ? ' is-warn' : '') + item('skipped', '⊘');
+}
+
+function renderPipelineReportGate(report) {
+    const gate = pipelineReportGateKey(report);
+    return `<span class="stage-report-gate is-${/* html-safe: 固定取值 */ gate.toLowerCase()}">${t('pipeline.report.gate.' + gate)}</span>`;
+}
+
+/** 阶段卡片：阶段条下一行，列出有结果的质量步骤（点击打开该阶段日志）；没有就不输出 */
+function renderPipelineStageReportsRow(jobId, stages) {
+    const items = (stages || []).filter(stage => pipelineStageReportText(stage.report)).map(stage => {
+        const report = stage.report;
+        const name = stage.name || t('pipeline.stage.fallback');
+        const body = report.kind === 'test'
+            ? (pipelineReportCountsKnown(report)
+                ? renderPipelineReportCounts(report, true)
+                : `<span class="stage-report-muted">${escapeHtml(pipelineStageReportText(report))}</span>`)
+            : renderPipelineReportGate(report);
+        return `<button type="button" class="pipeline-stage-report"
+             data-pipeline-action="stage-log"
+             data-job-id="${escapeHtml(jobId)}"
+             data-stage-id="${escapeHtml(stage.id)}"
+             data-stage-name="${escapeHtml(name)}"
+             title="${escapeHtml(name)} · ${escapeHtml(pipelineStageReportText(report))}"><span class="pipeline-stage-report-name">${escapeHtml(name)}</span>${/* html-safe: 已转义 */ body}</button>`;
+    });
+    return items.length ? `<div class="pipeline-stage-reports">${/* html-safe: 已转义 */ items.join('')}</div>` : '';
+}
+
+/** 日志弹窗顶部的结果条（stepType 暂不参与判断，以 report.kind 为准）；没有结果返回空串 */
+function renderPipelineStageLogReport(report) {
+    if (!pipelineStageReportText(report)) return '';
+    if (report.kind === 'code_scan') {
+        const url = typeof report.dashboardUrl === 'string' && /^https?:\/\//i.test(report.dashboardUrl) ? report.dashboardUrl : '';
+        return `<div class="stage-report stage-report--scan">
+            <span class="stage-report-title">${t('pipeline.report.scanTitle')}</span>
+            ${renderPipelineReportGate(report)}
+            ${report.projectKey ? `<span class="stage-report-muted">${t('pipeline.report.projectKey')} <code>${escapeHtml(report.projectKey)}</code></span>` : ''}
+            ${url ? `<a class="stage-report-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${t('pipeline.report.openSonar')}</a>` : ''}
+        </div>`;
+    }
+    const known = pipelineReportCountsKnown(report);
+    const failed = Number(report.failed) || 0;
+    const tone = !known ? 'unknown' : (failed > 0 ? (report.mode === 'warn' ? 'warn' : 'fail') : 'ok');
+    const cases = Array.isArray(report.failedCases) ? report.failedCases : [];
+    let casesHtml = '';
+    if (cases.length) {
+        const list = cases.map(c => {
+            const suite = c && c.suite ? `<span class="stage-report-case-suite">${escapeHtml(c.suite)}</span>` : '';
+            const name = c && c.name ? `<span class="stage-report-case-test">${escapeHtml(c.name)}</span>` : '';
+            const msg = c && c.message ? `<pre class="stage-report-case-msg">${escapeHtml(c.message)}</pre>` : '';
+            return `<li class="stage-report-case"><div class="stage-report-case-name">${suite}${suite && name ? '<span class="stage-report-case-dot">.</span>' : ''}${name}</div>${msg}</li>`;
+        }).join('');
+        casesHtml = `<details class="stage-report-cases" open>
+            <summary>${t('pipeline.report.failedCases', { n: cases.length })}</summary>
+            <ol>${/* html-safe: 已转义 */ list}</ol>
+            ${report.truncated ? `<div class="stage-report-more">${t('pipeline.report.truncated')}</div>` : ''}
+        </details>`;
+    } else if (report.truncated) {
+        casesHtml = `<div class="stage-report-more">${t('pipeline.report.truncated')}</div>`;
+    }
+    const head = known
+        ? renderPipelineReportCounts(report, false)
+            + (Number(report.files) > 0 ? `<span class="stage-report-muted">${t('pipeline.report.files', { n: Number(report.files) })}</span>` : '')
+        : `<span class="stage-report-muted">${escapeHtml(pipelineStageReportText(report))}</span>`;
+    return `<div class="stage-report stage-report--test is-${tone}">
+        <div class="stage-report-head"><span class="stage-report-title">${t('pipeline.report.testTitle')}</span>${/* html-safe: 已转义 */ head}</div>
+        ${/* html-safe: 已转义 */ casesHtml}
+    </div>`;
+}
+
+/** 日志轮询时调用：结果没变不重画（保留用户展开 / 收起失败用例的状态） */
+function updatePipelineStageLogReport(ctx, report) {
+    const holder = document.getElementById('pipelineStageLogReport');
+    if (!holder) return;
+    const key = JSON.stringify(report || null);
+    if (ctx.reportKey === key) return;
+    ctx.reportKey = key;
+    holder.innerHTML = renderPipelineStageLogReport(report);
+}
+
 /**
  * 构建历史里一次构建的阶段条：每段等宽、平分一行（含未执行 / 跳过的虚线段），阶段数相同的构建第 N 段上下对齐；
  * 宽度全由样式决定，脚本不写 flex-grow；颜色只表达状态；下面一行摘要（总耗时、最慢阶段），失败的构建再加一行失败原因（点击打开该阶段日志）。
@@ -1783,7 +1913,7 @@ function renderPipelineStageBar(build) {
             ? ''
             : `<span class="pipeline-stage-seg-label"><span class="pipeline-stage-seg-name">${escapeHtml(name)}</span><span class="pipeline-stage-seg-sep"> · </span><span class="pipeline-stage-seg-duration">${escapeHtml(duration)}</span></span>`;
         return `<div class="pipeline-stage-seg is-${/* html-safe: 固定值 */ tone}"
-             title="${escapeHtml(name)} · ${escapeHtml(duration)} · ${escapeHtml(statusText)}"
+             title="${escapeHtml(name)} · ${escapeHtml(duration)} · ${escapeHtml(statusText)}${escapeHtml(pipelineStageReportTitleSuffix(stage))}"
              data-pipeline-action="stage-log"
              data-job-id="${escapeHtml(jobId)}"
              data-stage-id="${escapeHtml(stage.id)}"
@@ -1823,7 +1953,7 @@ function renderPipelineStageBar(build) {
              title="${escapeHtml(failed.stage.errorMessage || t('pipeline.stage.failureFallback'))}">${/* html-safe: 参数已转义 */ reason}</button>`;
     }
 
-    return `<div class="pipeline-build-stages pipeline-stage-bar">${/* html-safe: 段内已转义 */ segsHtml}</div>${/* html-safe: 已转义 */ summaryHtml}${/* html-safe: 已转义 */ failureHtml}`;
+    return `<div class="pipeline-build-stages pipeline-stage-bar">${/* html-safe: 段内已转义 */ segsHtml}</div>${/* html-safe: 已转义 */ summaryHtml}${/* html-safe: 已转义 */ renderPipelineStageReportsRow(jobId, stages)}${/* html-safe: 已转义 */ failureHtml}`;
 }
 
 /**
@@ -1886,6 +2016,7 @@ async function showPipelineStageLog(jobId, stageId, stageName, rowJobId) {
              <div id="pipelineStageLogMeta" style="font-size:12px;color:#6b7280;">${t('common.loading')}</div>
              <div id="pipelineStageLogRetry" class="pipeline-stage-retry-bar"></div>
          </div>
+         <div id="pipelineStageLogReport" class="pipeline-stage-log-report"></div>
          <div id="pipelineStageLogBox" style="padding:12px 16px 20px;color:var(--text-4);">${t('common.loading')}</div>`,
         null
     );
@@ -1921,6 +2052,7 @@ async function refreshPipelineStageLog(forceScroll) {
             const data = await response.json();
             running = !!data.running;
             status = data.status || '-';
+            updatePipelineStageLogReport(ctx, data.report);
 
             // 步骤刚结束时文件可能被终态完整日志覆盖，强制从头读一次
             if (ctx.wasRunning && !running) {

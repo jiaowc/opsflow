@@ -186,16 +186,18 @@ mvn -B test -pl core -Dtest=SomeServiceTest    # 只跑一个测试类
 - 测试在 `core/src/test`，按 `common` / `config` / `integration` / `service` / `spi` / `web` 分目录，不依赖外部 MySQL。
 - `spi/CoreDoesNotDependOnCommercialCodeTest` 是守护测试：核心源码里出现商业代码的引用就失败。新增代码不要引用核心以外的模块。
 
-CI（`.github/workflows/ci.yml`）只手动运行：推送、打 tag、提 PR 都不会自动触发，需要时在 Actions 页 → ci → Run workflow，选分支或 tag。选分支只做检查和试构建；选 `v*` tag 才发布镜像和 Release。选分支时 image 只等 lint，和 test、frontend 同时跑；选 `v*` tag 时由 image-release 构建并推送，它和 release 都要等 lint、test、frontend 全部通过。每个任务都设了超时（lint、frontend 10 分钟，test 30 分钟，image 60 分钟），卡住时不会等满 GitHub 默认的 6 小时：
+CI（`.github/workflows/ci.yml`）只手动运行：推送、打 tag、提 PR 都不会自动触发，需要时在 Actions 页 → ci → Run workflow，选分支或 tag。选分支只做检查和试构建；选 `v*` tag 才发布镜像和 Release。选分支时 image 只等 lint，和 test、frontend 同时跑；选 `v*` tag 时由 image-release 构建并推送，它和 release 都要等 lint、helm、test、frontend 全部通过，镜像推送成功、Release 建好后再由 chart 推送 Helm chart。每个任务都设了超时（lint、helm、frontend、chart 10 分钟，test 30 分钟，image 60 分钟），卡住时不会等满 GitHub 默认的 6 小时：
 
 | 任务 | 内容 |
 |---|---|
-| lint | `scripts/dev/check-version.sh`（版本号一致性）、`shellcheck`（`scripts/` 下的 `.sh`，error 级别为门禁）、`hadolint`（`Dockerfile`） |
+| lint | `scripts/dev/check-version.sh`（版本号一致性，含 Helm chart 的 version / appVersion）、`shellcheck`（`scripts/` 下的 `.sh`，error 级别为门禁）、`hadolint`（`Dockerfile`） |
+| helm | `scripts/dev/check-helm.sh`：`helm lint`、各组测试 values（`deploy/helm/tests/`）渲染、预期失败的配置、Pod Security `restricted` 检查、kubeconform 按 Kubernetes API schema 校验。helm、kubeconform 固定版本并核对 sha256 |
 | test | `mvn -B -ntp verify`（JDK 17）；选 `v*` tag 运行时先检查 tag、pom 版本与 `VERSION` 一致。`~/.m2/repository` 用 `actions/cache` 缓存，key 是所有 `pom.xml` 的哈希，没命中时按前缀恢复最近一次的缓存（发版改版本号后不会从零下载）；`MAVEN_OPTS` 里调大了下载遇到 429 / 503 时的重试次数和间隔 |
 | frontend | `node scripts/dev/run-frontend-tests.js --shard <i>/3`（Node 24，用 GitHub runner 镜像里预装的 Chrome），按测试文件分 3 份、3 台机器同时跑；失败时按份上传截图（`frontend-test-screenshots-<i>`）。私有仓库的 runner 只有 2 核，`node --test` 同时跑「核数 - 1」个文件，不分片时基本串行、约 5 分钟 |
 | image | 选分支时运行：构建程序镜像和体验镜像（只构建 amd64，验证能构建，不推送） |
 | image-release | 选 `v*` tag 时运行：构建双架构并发布。和 image 调用同一份 `.github/workflows/image.yml` |
 | release | 只在选 `v*` tag 运行时执行：打包 jar，生成三个部署包，上传到该 tag 的 GitHub Release |
+| chart | 只在选 `v*` tag 运行时执行，等 image-release 和 release：`helm package` 后推送到 `oci://ghcr.io/<owner>/charts/opsflow`，chart 包 `opsflow-<版本>.tgz` 和 `.sha256` 也上传到该 Release。第一次推送后 ghcr 上的 `charts/opsflow` 包默认私有，要在 GitHub 网页的包设置里改为公开 |
 
 ### 前端测试（`scripts/dev/run-frontend-tests.js`）
 
@@ -233,6 +235,7 @@ scripts/dev/ci-local.sh --test core/src/test/js/pipeline-stage-label-tiers.test.
 scripts/dev/ci-local.sh --ref be49a7b --test core/src/test/js/pipeline-stage-label-tiers.test.js   # 测试指定提交，不测工作区
 scripts/dev/ci-local.sh --artifacts ./ci-shots --test <文件>   # 前端测试失败截图存到这个目录
 scripts/dev/ci-local.sh lint                 # check-version.sh + shellcheck + hadolint，改了脚本或 Dockerfile 时跑
+scripts/dev/ci-local.sh helm                 # Helm chart 检查（在本机跑，需要本机装 helm、ruby），改了 deploy/helm 时跑
 scripts/dev/ci-local.sh --rebuild --test <文件>   # 重新构建镜像（把 Chrome 更新到当前 stable）
 ```
 
@@ -241,7 +244,7 @@ scripts/dev/ci-local.sh --rebuild --test <文件>   # 重新构建镜像（把 C
 ```bash
 scripts/dev/ci-local.sh frontend             # 前端：5 个 check-*.js + 全部前端测试，约 21 分钟
 scripts/dev/ci-local.sh backend              # 后端：mvn -B -ntp verify，20 分钟以上
-scripts/dev/ci-local.sh                      # 全部：lint + frontend + backend（不带参数时的默认行为）
+scripts/dev/ci-local.sh                      # 全部：lint + helm + frontend + backend（不带参数时的默认行为）
 scripts/dev/ci-local.sh --cpus 2 frontend    # 容器只用 2 核（前端测试同时跑 1 个文件），默认 4 核
 ```
 
@@ -250,6 +253,7 @@ scripts/dev/ci-local.sh --cpus 2 frontend    # 容器只用 2 核（前端测试
   - `check-version`：`scripts/dev/check-version.sh`。
   - `shellcheck`：`scripts/` 下以 error 级别为门禁（公开仓库 CI）；开发分支里另查 `ee/repo/scripts/`，以 warning 级别为门禁（企业版 CI）。
   - `hadolint`：用 CI 同款镜像 `hadolint/hadolint:v2.12.0-debian`，阈值 warning，检查 `Dockerfile` 和 `ee/repo/Dockerfile`。
+  - `helm`：`scripts/dev/check-helm.sh` 和企业版的 `ee/repo/scripts/check-helm.sh`，与两个 CI 的 helm 任务相同。容器镜像里没装 helm，这一项在本机跑；本机没装 kubeconform 时跳过 schema 校验（CI 里会跑）。
   - `前端检查`：5 个 `check-*.js`。
   - `前端测试`：`node scripts/dev/run-frontend-tests.js`。有 `ee/core/` 时两者都带 `--ext-module ee/core`，与企业版 CI 的 `check-frontend.sh` 一致。
   - `后端`：`mvn -B -ntp verify`，`MAVEN_OPTS` 的下载重试参数与 CI 相同。CI 里只在选 tag 运行时才跑的 tag / VERSION 一致性检查不跑。

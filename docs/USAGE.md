@@ -26,7 +26,7 @@
 按 [部署文档](deployment/DEPLOYMENT.md) 选一种方式部署（jar 包、docker 单服务或 docker-compose 一体），例如 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.0.0.tar.gz && cd opsflow-compose-1.0.0
+tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
 cp env.example .env && vi .env      # 改两个数据库密码
 docker compose up -d
 ```
@@ -120,6 +120,8 @@ Job = 服务 + 环境 + 流水线模版 + 分支/Tag ──运行于──> 构�
 - **手动填写认证信息**：选认证类型后填对应的项（API 密钥 / 用户名和密码 / Token / Client ID 和 Secret），都必填。
 
 保存后在列表点「检测」确认可用。服务的 Git 仓库、镜像推送的仓库都依赖这里。
+
+**SonarQube 组件**（代码扫描步骤用，见 6.1「测试与代码扫描」）：组件类型选「SonarQube」，访问地址填 SonarQube 的访问地址（如 `http://sonar.example.com:9000`）。认证填 SonarQube 里生成的 Token：认证类型选「Token」，或关联「Token」类型的凭据；也可以选「账号密码」并把 Token 填在密码栏。「检测」先访问 `/api/system/status` 确认服务状态为 UP，配了 Token 再校验 Token 是否有效。也可以选「无需认证」，这时「检测」只看服务是否可用，**不代表能扫描**：匿名扫描还要在 SonarQube 里给 Anyone 开全局「执行分析」（Execute Analysis）权限，只开项目级权限时 SonarQube 9.9 LTS 实测仍会拒绝（扫描失败，提示 Not authorized）。
 
 还有服务关联着的组件不能删除，提示里会列出这些服务；先到服务里改选其他组件再删，不再使用的组件可以把状态改为「禁用」。服务关联的组件已被删除时，流水线「拉取代码」阶段会直接失败，需要在服务里重新选择组件。
 
@@ -284,7 +286,7 @@ OpsFlow 服务重启后，会自动回收因重启而中断的流水线，不会
 1. 点「回滚」，从历史**成功构建的镜像**中选择目标版本；
 2. 确认后执行回滚部署。
 
-回滚会在同一个任务下**新增一条构建记录**（新的任务编号，触发人是执行回滚的人），只跑部署相关步骤，拉代码、构建、推送镜像等步骤显示为「已跳过」；原来的构建记录和日志不变。回滚后再点「Run」，仍按任务配置的分支重新构建。
+回滚会在同一个任务下**新增一条构建记录**（新的任务编号，触发人是执行回滚的人），只跑部署相关步骤，拉代码、构建、推送镜像、测试（含 CD 阶段的部署后测试）、代码扫描等步骤显示为「已跳过」（回滚是为了尽快恢复，测试代码可能比回滚到的版本新）；原来的构建记录和日志不变。回滚后再点「Run」，仍按任务配置的分支重新构建。
 
 限制：
 
@@ -321,6 +323,8 @@ OpsFlow 服务重启后，会自动回收因重启而中断的流水线，不会
 | 上传镜像 `push_image` | CI | 自动 docker login 后执行 `docker push ${imageFullName}` |
 | 清理缓存 `clean` | CI | 自定义清理命令，如 `mvn clean` |
 | 清理空间 `clean_workspace` | CI | 清理工作目录，可选同时清理 Docker 缓存 |
+| 测试 `test` | CI / CD | 在构建节点执行**测试命令**（必填），可选读取 JUnit XML 报告统计通过 / 失败；CI 阶段跑单元测试，CD 阶段跑部署后的接口 / 冒烟测试。见下「测试与代码扫描」 |
+| 代码扫描 `code_scan` | CI | 选 **SonarQube 组件**、填**扫描命令**（都必填），默认等待质量门禁，门禁不通过流水线失败。见下「测试与代码扫描」 |
 | 渲染模版 `render_template` | CD | 选 Deployment 模版 + 可选 Service 模版，渲染到输出目录（默认 `manifests`） |
 | 开始部署 `deploy` | CD | kubectl apply 渲染结果，可附加部署脚本 |
 | 检查部署状态 `check_deploy` | CD | 等待 rollout 完成，超时默认 300 秒 |
@@ -369,9 +373,57 @@ docker build -f ${dockerfilePath} -t ${harbor}/${namespace}/${serviceName}:${tag
 | 代码构建的「构建命令」 | 和 6.3 模版变量相同（`${serviceName}` `${env}` `${branch}` `${commitId}` 等）。取值直接拼进命令，含空格、引号、中文等字符时构建直接失败，所以 `${service}`（服务名称，可能含中文）建议换成 `${serviceName}` |
 | 镜像制作的「docker build 命令」 | 只有 `${registry}` / `${harbor}`、`${namespace}` / `${imageNamespace}`（镜像命名空间：步骤参数 `imageNamespace` → 环境的「镜像命名空间」→ K8s 命名空间 → 环境名称）、`${k8sNamespace}`（K8s 命名空间，没配时为环境名称）、`${serviceName}` / `${serviceCode}`、`${tag}` / `${imageTag}`、`${image}` / `${imageFullName}`、`${dockerfilePath}`、`${workspace}`；`${env}`、`${branch}` 等**不会**被替换 |
 | 上传镜像的「docker push 命令」 | 只有 `${imageFullName}` / `${image}` |
+| 测试的「测试命令」「测试分支」 | 和代码构建的「构建命令」相同，取值规则也相同 |
+| 代码扫描的「扫描命令」 | 和代码构建的「构建命令」相同，另有 `${sonarHostUrl}`（SonarQube 组件的地址） |
 | 开始部署的「额外部署脚本」、清理缓存的「清理命令」 | 不替换任何平台变量，原样交给 shell |
 
 这些命令字段下方有「检查变量」，点「确定」保存时也会自动检查：变量名写错（如 `${evn}`）、写成 `$env` 这种 shell 写法、用了这个命令里不会被替换的变量，第一次点「确定」不保存，列出问题和建议写法；如果是有意这样写，再点一次「确定」按原样保存。命令最终交给构建 / 部署节点的 shell 执行，`$JAR`、`$(find ...)`、`${JAVA_HOME}` 这类 shell 自己的变量不算问题，列在「原样保留」里，平台不替换。检查只是提示，不影响已有步骤的运行，后端保存接口也不拦。流水线模版里覆盖的构建命令同样检查。
+
+#### 测试与代码扫描
+
+两种步骤都在**构建节点**上执行，社区版、企业版都能用。推荐顺序：
+
+拉取代码 → **测试（CI，单元测试）** → **代码扫描** → 代码构建 → 镜像制作 → 上传镜像 → 渲染模版 → 开始部署 → 检查部署状态 → **测试（CD，部署后测试）** → 通知
+
+测试放在构建之前，失败就不再浪费构建和推镜像的时间。内置「后端构建」仍是 `mvn clean package -DskipTests`，单元测试由测试步骤跑过，构建时不重复跑；构建命令带 `clean` 会把测试编译过的内容清掉重新编译，项目大、想省时间可以去掉 `clean`。
+
+**测试 `test`**
+
+| 参数 | 说明 |
+|------|------|
+| 测试代码来源 `codeSource` | `workspace`（默认）：工作目录，即「拉取代码」拉下来的代码；`git`：单独的测试仓库；`none`：不需要代码，在构建节点的临时目录里执行，结束后删除 |
+| 测试仓库 `testRepo`、测试分支 `testBranch` | 只在来源为测试仓库时填（仓库必填，分支默认 `main`）。测试仓库放在工作目录旁边的 `<工作目录>-tests/`，每次拉指定分支的最新代码，凭据和「拉取代码」一样取地址一致的 Git 组件 |
+| 测试命令 `testCommand` | 必填，在上面的目录里执行，如 `mvn -B test`、`./gradlew test`、`npm test`、`go test ./...`、`pytest --junitxml=reports/junit.xml` |
+| 测试报告路径 `reportPaths` | 可选，相对执行目录的 JUnit XML 路径，逗号或换行分隔，支持 `*`、`**/`（零层或多层目录），如 `**/target/surefire-reports/TEST-*.xml`。不填只看退出码 |
+| 测试不通过时 `failMode` | `fail`（默认）：流水线失败；`warn`：只提示，步骤算成功，后续步骤继续 |
+
+判定：测试命令退出码不为 0，或报告里有失败 / 出错的用例，都算测试不通过。步骤结束后，阶段卡片上显示总数、通过、失败、跳过，阶段详情里列出最多 20 个失败用例（每条消息最多 1KB，其余看日志）。填了报告路径但一个文件都没找到时，提示「没有找到报告文件」，只按退出码判断。报告最多读 500 个文件、共 8MB；带 DOCTYPE 的 XML 不解析。
+
+在 CD 阶段跑部署后测试：
+
+- 构建节点要能访问被测环境（入口域名或 Ingress）；部署节点能连集群 API，不代表构建节点能访问到服务。
+- 只有 CD 阶段的流水线（含企业版上线任务）不拉代码，工作目录里可能没有代码或是旧代码：来源请选「测试仓库」或「不需要代码」。来源为「工作目录」而目录为空时，步骤失败并提示改来源。
+- 测试仓库拉的是分支的最新代码，和要部署的镜像不一定是同一个提交；要严格对应时，测试分支填 `${imageTag}`（测试仓库要有同名分支或 Tag）。
+- 平台没有「被测地址」变量。推荐在测试项目里按命名空间放配置（如 `envs/<命名空间>.json` 写入口地址），命令里用 `${namespace}` 选择，例如 `pytest --env-file=envs/${namespace}.json --junitxml=reports/junit.xml`；构建节点在集群网络内时也可以直接用 `http://${serviceName}.${namespace}.svc.cluster.local:${servicePort}`。
+- 在上线任务（企业版）里：某个模块的部署后测试失败，这个模块的 CD 任务失败，上线任务变为失败，后面的模块不再启动，「部署后」的配置变更也不执行；**已经部署上去的新版本不会自动回滚**。上线任务创建的记录不能从某一步重新运行（见 4.2.1）：修好后只能在上线任务里重试这个模块，模块的 CD 任务会从第一步重新执行（模版里有部署步骤时会再部署一次，然后再测试）；或者发起回滚。生产环境建议只放只读的冒烟测试，完整的接口测试放在预发环境。
+
+**代码扫描 `code_scan`**（只能放在 CI 阶段）
+
+| 参数 | 说明 |
+|------|------|
+| SonarQube 组件 `componentId` | 必填，在「凭据与集成 → 组件」里添加（见 3.2） |
+| 扫描命令 `scanCommand` | 必填，在工作目录里执行。Maven：`mvn -B -DskipTests verify org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName}`（用插件完整坐标；sonar-maven-plugin 3.11 **需要构建节点的 JDK 11 及以上**，构建节点默认是 JDK 8 时在命令前切换，如 `JAVA_HOME=/opt/jdk-17 PATH=/opt/jdk-17/bin:$PATH mvn ...`，否则报 `UnsupportedClassVersionError`；写成短的 `sonar:sonar` 要先在 Maven 的 settings.xml 里把 `org.sonarsource.scanner.maven` 加进 pluginGroups，或在 pom 里声明插件，否则报 `No plugin found for prefix 'sonar'`）；Gradle：`./gradlew sonar -x test -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName}`；sonar-scanner：`sonar-scanner -Dsonar.host.url=${sonarHostUrl} -Dsonar.projectKey=${serviceName} -Dsonar.sources=.` |
+| 等待质量门禁 `waitQualityGate` | 默认开：自动在命令末尾加 `-Dsonar.qualitygate.wait=true`（命令里已写就不重复加），扫描器等 SonarQube 算出门禁结果，门禁不通过时步骤失败；关掉只上传扫描结果 |
+
+- **Token 不要写进命令**：平台把组件的 Token 写进构建节点上只有当前用户能读的临时文件，再读进环境变量 `SONAR_TOKEN`（Maven、Gradle 插件和 sonar-scanner 都会读它），命令结束即删除；阶段日志、错误信息、阶段结果里出现 Token 时替换成 `***`。
+- 阶段卡片显示门禁结果（通过 / 未通过 / 未等待 / 未知），并给出「在 SonarQube 中查看」链接（取自扫描器生成的 `report-task.txt`）。平台服务端不访问 SonarQube，门禁由扫描器在构建节点上等待。
+- 构建节点要求：Gradle 项目要在构建脚本里引入 `org.sonarqube` 插件；用 sonar-scanner 要在构建节点安装 sonar-scanner CLI（或用固定版本的 `sonarsource/sonar-scanner-cli` 镜像）；构建节点的 JDK 版本要满足所用扫描器的要求：上面的 Maven 示例（sonar-maven-plugin 3.11）需要 JDK 11 及以上，其他扫描器以 SonarQube 官方文档为准。JDK 太低时扫描失败，卡片上会提示切换 JAVA_HOME。
+- 组件选了「无需认证」时不传 Token，SonarQube 要给 Anyone 开全局「执行分析」权限，否则扫描失败，卡片上会提示这一点。
+- SonarQube 社区版不支持分支分析，不同环境或分支要区分时用不同的 `sonar.projectKey`。
+- 扫描命令默认带 `-DskipTests`，不重复跑测试，本期不展示覆盖率；需要覆盖率时自己接 JaCoCo，例如 `mvn -B verify org.jacoco:jacoco-maven-plugin:prepare-agent org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar ...` 并去掉 `-DskipTests`，覆盖率在 SonarQube 里看。
+- 构建节点应专用：Token 只在命令执行期间存在于临时文件和环境变量里，同一台节点上的其他用户在这段时间内可能看到进程参数。
+
+回滚时跳过测试和代码扫描步骤（见 4.3；企业版上线任务用「回滚」生成的任务同样跳过）。从某一步重新运行时，测试步骤照常重跑。
 
 ### 6.2 流水线模版
 

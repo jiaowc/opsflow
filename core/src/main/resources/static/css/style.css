@@ -1644,6 +1644,48 @@ body.error-page {
     line-height: 1.5;
 }
 
+/* 步骤定义：「填入示例」一行小按钮，紧跟在命令框下面；点了带说明的示例时说明另起一行 */
+.step-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: -8px 0 16px;
+}
+
+.step-presets-label {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+}
+
+.step-presets-note {
+    flex-basis: 100%;
+    font-size: var(--fs-xs);
+    color: var(--warning-text);
+}
+
+/* 步骤定义里的开关项（如「等待质量门禁结果」）：勾选框和文字同一行，不套用输入框样式 */
+.form-item .step-content-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--text-1);
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.form-item .step-content-check input {
+    width: auto;
+    margin: 0;
+    padding: 0;
+}
+
+/* 步骤只能放某个阶段（如代码扫描只能放 CI）：选错阶段时阶段下拉下面的提示 */
+.form-item small.step-phase-warning {
+    color: var(--danger-text);
+}
+
 /* 表单三列栅格（页面里的宽表单用，如上线任务表单；弹窗表单仍是单列）：字段按模板里的顺序从左到右、从上到下排
    （要并排的字段在模板里相邻，Tab 顺序与视觉一致，不用 CSS order）。.span-all 占整行（描述等长文本）。 */
 .form-grid {
@@ -3885,6 +3927,221 @@ td .btn-primary {
 
 .pipeline-stage-failure-msg {
     font-family: var(--font-mono);
+}
+
+/* 质量步骤结果：阶段卡片里阶段条下的一行（每个有结果的测试 / 代码扫描阶段一个，点击打开日志） */
+.pipeline-stage-reports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 6px;
+}
+
+.pipeline-stage-report {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+    cursor: pointer;
+}
+
+.pipeline-stage-report:hover .pipeline-stage-report-name {
+    text-decoration: underline;
+}
+
+.pipeline-stage-report:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.pipeline-stage-report-name {
+    color: var(--text-2);
+}
+
+/* 通过 / 失败 / 跳过：数字等宽；为 0 时灰色，有值才上色；「只提示不中断」的失败数黄色 */
+.stage-report-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-4);
+}
+
+.pipeline-stage-report .stage-report-num + .stage-report-num {
+    margin-left: -2px;
+}
+
+.stage-report-num span {
+    margin-right: 2px;
+}
+
+.stage-report-num.is-passed.has-value {
+    color: var(--success-text);
+}
+
+.stage-report-num.is-failed.has-value {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+
+.stage-report-num.is-failed.is-warn {
+    color: var(--warning-text);
+}
+
+.stage-report-num.is-skipped.has-value {
+    color: var(--text-3);
+}
+
+.stage-report-gate {
+    font-weight: 500;
+}
+
+.stage-report-gate.is-ok {
+    color: var(--success-text);
+}
+
+.stage-report-gate.is-error {
+    color: var(--danger-text);
+}
+
+.stage-report-gate.is-none,
+.stage-report-gate.is-unknown {
+    color: var(--text-3);
+}
+
+.stage-report-muted {
+    color: var(--text-3);
+}
+
+/* 日志弹窗：状态行和日志之间的结果条 */
+.pipeline-stage-log-report:empty {
+    display: none;
+}
+
+.pipeline-stage-log-report {
+    padding: 10px 16px 0;
+}
+
+.stage-report {
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-left-width: 3px;
+    border-radius: var(--radius);
+    background: var(--bg-subtle);
+    font-size: var(--fs-sm);
+}
+
+.stage-report.is-ok {
+    border-left-color: var(--success);
+}
+
+.stage-report.is-fail {
+    border-left-color: var(--danger);
+}
+
+.stage-report.is-warn {
+    border-left-color: var(--warning);
+}
+
+.stage-report--scan {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+}
+
+.stage-report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+}
+
+.stage-report-title {
+    font-weight: 600;
+    color: var(--text-1);
+}
+
+.stage-report .stage-report-num {
+    font-family: inherit;
+    color: var(--text-3);
+}
+
+.stage-report .stage-report-num strong {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-1);
+}
+
+.stage-report .stage-report-num.is-passed.has-value strong {
+    color: var(--success-text);
+}
+
+.stage-report .stage-report-num.is-failed.has-value strong {
+    color: var(--danger-text);
+}
+
+.stage-report .stage-report-num.is-failed.is-warn strong {
+    color: var(--warning-text);
+}
+
+.stage-report code {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+}
+
+.stage-report-link {
+    color: var(--primary);
+}
+
+.stage-report-cases {
+    margin-top: 8px;
+}
+
+.stage-report-cases summary {
+    color: var(--text-2);
+    font-size: var(--fs-xs);
+    cursor: pointer;
+}
+
+.stage-report-cases ol {
+    max-height: 220px;
+    margin: 6px 0 0;
+    padding: 0 0 0 20px;
+    overflow: auto;
+}
+
+.stage-report-case + .stage-report-case {
+    margin-top: 6px;
+}
+
+.stage-report-case-name {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+    word-break: break-all;
+}
+
+.stage-report-case-test {
+    color: var(--danger-text);
+    font-weight: 600;
+}
+
+.stage-report-case-msg {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
+    color: var(--text-2);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.stage-report-more {
+    margin-top: 6px;
+    font-size: var(--fs-xs);
+    color: var(--text-3);
 }
 
 .pipeline-build-stages-empty,

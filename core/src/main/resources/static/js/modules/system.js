@@ -832,6 +832,8 @@ window.testComponent = testComponent;
 // 值是步骤类型名称的文案 key（文案在 js/i18n/messages/step-def.js），显示时再翻译
 const PIPELINE_CI_STEP_TYPES = {
     'checkout': 'stepdef.type.checkout',
+    'test': 'stepdef.type.test',
+    'code_scan': 'stepdef.type.codeScan',
     'build': 'stepdef.type.build',
     'docker_build': 'stepdef.type.dockerBuild',
     'push_image': 'stepdef.type.pushImage',

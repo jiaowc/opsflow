@@ -116,6 +116,16 @@ public class NodeCommandHelper {
     }
 
     /**
+     * 同 {@link #runOnBuildNode(PipelineExecutionContext, String, String)}，另外把输出里出现的 secrets
+     * 替换成 ***：实时写进阶段日志的每一行、返回的 output 和 errorMessage 都脱敏。
+     * 密钥本身用 {@link ShellSecrets#exportSecretEnv} 拼进命令，不要直接写在命令里。
+     */
+    public CommandResult runOnBuildNode(PipelineExecutionContext context, String command, String workDir,
+                                        java.util.Collection<String> secrets) {
+        return runForStep(context, PipelineNodeKind.BUILD, command, workDir, true, secrets);
+    }
+
+    /**
      * 在构建节点执行命令并取回完整输出，输出不写入阶段日志。
      * 用于需要读取输出内容的场景（读文件、列目录、输出要先脱敏再记录）。
      */
@@ -125,6 +135,13 @@ public class NodeCommandHelper {
 
     private CommandResult runForStep(PipelineExecutionContext context, PipelineNodeKind kind,
                                      String command, String workDir, boolean streamToStageLog) {
+        return runForStep(context, kind, command, workDir, streamToStageLog, null);
+    }
+
+    private CommandResult runForStep(PipelineExecutionContext context, PipelineNodeKind kind,
+                                     String command, String workDir, boolean streamToStageLog,
+                                     java.util.Collection<String> secrets) {
+        boolean masking = secrets != null && !secrets.isEmpty();
         Long nodeId = resolveNodeId(context, kind);
         String nodeKind = kind.label();
         if (nodeId == null && !allowLocalExecution) {
@@ -133,6 +150,10 @@ public class NodeCommandHelper {
         }
         int commandTimeoutMs = resolveCommandTimeoutMs(context);
         Consumer<String> lineListener = streamToStageLog ? lineListenerOf(context) : null;
+        if (masking && lineListener != null) {
+            Consumer<String> raw = lineListener;
+            lineListener = line -> raw.accept(ShellSecrets.mask(line, secrets));
+        }
         // 输出正在逐行落盘时，内存里只留开头和结尾
         boolean streamed = streamToStageLog && context != null && context.isLogStreaming();
         int keepHead = streamed ? STREAMED_HEAD_BYTES : BoundedOutputBuffer.DEFAULT_HEAD_BYTES;
@@ -160,6 +181,10 @@ public class NodeCommandHelper {
         }
         if (streamed) {
             result.setErrorMessage(abbreviateError(result.getErrorMessage()));
+        }
+        if (masking) {
+            result.setOutput(ShellSecrets.mask(result.getOutput(), secrets));
+            result.setErrorMessage(ShellSecrets.mask(result.getErrorMessage(), secrets));
         }
         return result;
     }
