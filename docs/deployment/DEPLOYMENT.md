@@ -22,6 +22,8 @@
 | `opsflow-docker-<版本>.tar.gz` | `opsflow-docker.sh`、`config/application.yml` | ② docker 单服务 |
 | `opsflow-compose-<版本>.tar.gz` | `docker-compose.yml`、`env.example` | ③ docker-compose 一体 |
 | `opsflow-<版本>.tgz` | Helm chart（与下面 OCI 仓库里的相同，给不能访问 ghcr 的环境离线安装） | ⑤ Kubernetes（Helm） |
+| `opsflow-offline-<版本>-linux-<arch>.tar.gz` | 程序镜像 + MySQL 镜像 + 安装 / 升级 / 回退脚本 + 手册 | 内网用的 Docker Compose 单机，见 [离线安装包](#离线安装包内网) |
+| `opsflow-offline-docker-<版本>-linux-<arch>.tar.gz` | 程序镜像 + `opsflow-docker.sh`、`config/application.yml` + 手册 | 内网用的 ② docker 单服务，见 [离线安装包](#离线安装包内网) |
 
 镜像由 CI 在发版时构建和发布，都支持 `linux/amd64` 和 `linux/arm64`：
 
@@ -93,7 +95,7 @@ spring:
 部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。
 
 ```bash
-tar xzf opsflow-1.2.2.tar.gz && cd opsflow-1.2.2
+tar xzf opsflow-1.3.0.tar.gz && cd opsflow-1.3.0
 vi config/application.yml     # 改数据库连接，见上一节
 chmod 600 config/application.yml
 ./opsflow.sh start
@@ -122,7 +124,7 @@ chmod 600 config/application.yml
 只跑程序容器，连接已有的 MySQL。部署目录里是启停脚本 `opsflow-docker.sh` 和配置 `config/application.yml`（和 jar 包是同一份配置）。
 
 ```bash
-tar xzf opsflow-docker-1.2.2.tar.gz && cd opsflow-docker-1.2.2
+tar xzf opsflow-docker-1.3.0.tar.gz && cd opsflow-docker-1.3.0
 vi config/application.yml     # 改数据库连接
 chmod 600 config/application.yml
 ./opsflow-docker.sh start
@@ -144,15 +146,15 @@ chmod 600 config/application.yml
 
 部署目录下有 `license/` 目录时，`start` 会把它只读挂到容器的 `/app/license`（需要 License 的发行版用；社区版部署包没有这个目录，不受影响）。
 
-服务器不能访问 `ghcr.io` 时，在一台能联网、**和服务器同架构**的机器上导出镜像，拷到部署目录的 `images/` 里，再用 `install` 导入并启动：
+服务器不能访问 `ghcr.io` 时，直接用带镜像的 [离线安装包](#离线安装包内网)（`opsflow-offline-docker-<版本>-linux-<arch>.tar.gz`）最省事。也可以自己在一台能联网、**和服务器同架构**的机器上导出镜像，拷到部署目录的 `images/` 里，再用 `install` 导入并启动：
 
 ```bash
 # 能联网的机器（版本号和部署包一致）
-docker pull ghcr.io/jiaowc/opsflow:1.2.2
-docker save -o opsflow-1.2.2.tar ghcr.io/jiaowc/opsflow:1.2.2
+docker pull ghcr.io/jiaowc/opsflow:1.3.0
+docker save -o opsflow-1.3.0.tar ghcr.io/jiaowc/opsflow:1.3.0
 
 # 服务器：解压部署包、改好配置后
-mkdir -p images && cp /path/to/opsflow-1.2.2.tar images/
+mkdir -p images && cp /path/to/opsflow-1.3.0.tar images/
 ./opsflow-docker.sh install
 ```
 
@@ -167,7 +169,7 @@ mkdir -p images && cp /path/to/opsflow-1.2.2.tar images/
 一条命令拉起 **MySQL + OpsFlow** 两个容器，适合单机部署。需要 Docker Engine 20+（或 Docker Desktop）带 Compose V2，建议可用内存 ≥ 2GB。
 
 ```bash
-tar xzf opsflow-compose-1.2.2.tar.gz && cd opsflow-compose-1.2.2
+tar xzf opsflow-compose-1.3.0.tar.gz && cd opsflow-compose-1.3.0
 cp env.example .env && chmod 600 .env
 vi .env                       # 改两个数据库密码，必须在第一次启动前改
 docker compose up -d
@@ -197,6 +199,30 @@ docker compose up -d
 数据库连接由 Compose 自动注入（指向 `mysql` 容器），不需要 `application.yml`。其他配置项用环境变量覆盖，加在 `docker-compose.yml` 的 `opsflow.environment` 下，变量名见 [config/README.md](../../config/README.md)。MySQL 默认不映射到宿主机端口，需要时取消 `docker-compose.yml` 里 `ports` 的注释（只绑本机）。
 
 持久化：`./data`（流水线日志、主密钥 `secret.key`）、`./logs`、Docker 卷 `opsflow-mysql`（数据库文件）。
+
+---
+
+## 离线安装包（内网）
+
+服务器不能访问外网和镜像仓库时用。镜像打在包里，解压后运行脚本从包里导入镜像并启动，全程不需要 `docker pull`。每个版本的 [Releases](https://github.com/jiaowc/opsflow/releases) 页面有四个包（两种方式 × 两个架构），各带 `.sha256`，每个几百 MB：
+
+| 离线安装包 | 数据库 | 用法 |
+|---|---|---|
+| `opsflow-offline-<版本>-linux-<arch>.tar.gz`（Docker Compose 单机） | 包里自带 MySQL 镜像 | 解压后 `sudo ./install.sh`：自动生成数据库口令和凭据加密主密钥，导入镜像，安装到 `/opt/opsflow` 并启动；升级用新版本包里的 `upgrade.sh`（先自动备份），出问题用 `rollback.sh` 回到升级前 |
+| `opsflow-offline-docker-<版本>-linux-<arch>.tar.gz`（docker 单服务） | 自己的 MySQL | 解压后改 `config/application.yml` 的数据库连接，`sudo ./opsflow-docker.sh install`（导入镜像并启动）；日常操作和上面「docker 单服务」相同 |
+
+`<arch>` 按服务器的 CPU 选：x86_64 选 `amd64`，aarch64 选 `arm64`（`uname -m` 查看）。包里的 `INSTALL.md` 是完整的安装、升级、回退、备份说明，`docs/USAGE.md` 是本版本的功能说明，离线也能看。
+
+```bash
+# 以 Docker Compose 单机为例：在能联网的机器上下载包和同名 .sha256，拷到服务器后
+sha256sum -c opsflow-offline-1.3.0-linux-amd64.tar.gz.sha256
+tar xzf opsflow-offline-1.3.0-linux-amd64.tar.gz && cd opsflow-offline-1.3.0-linux-amd64
+sudo ./install.sh             # 可选 --dir /opt/opsflow --port 8080 --bind 0.0.0.0
+```
+
+需要 Docker 20.10+（Compose 单机还要 Compose V2），用 root 或 sudo 运行。包里的程序镜像就是公开发布的 `ghcr.io/jiaowc/opsflow:<版本>`（标签不变），导入后本机已有这个镜像，不会再去拉取。
+
+离线包的 Compose 单机和上面 ③ 的 `opsflow-compose-<版本>.tar.gz` 是**两套不同的安装方式**：离线包装在 `/opt/opsflow`，用 `.env` 里的 `OPSFLOW_VERSION` 指定版本，数据库在 Compose 项目 `opsflow` 的卷 `mysql-data` 里；③ 用 `OPSFLOW_IMAGE` 指定版本，数据库卷是 `opsflow-mysql`。两者的升级步骤不通用：选定一种后，一直用同一种的新版本包升级；要换方式，按「备份与恢复」导出数据库和 `data/`，再导入新装的一套。两套不要在同一台机器上同时运行（端口和容器名冲突，`install.sh` 检测到已有 `opsflow` 项目的容器会拒绝安装）。
 
 ---
 
@@ -267,7 +293,7 @@ docker exec -it opsflow-allinone mysql opsflow
 
 ## Kubernetes（Helm）
 
-chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.2.2`。
+chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.3.0`。
 
 ### 限制与要求
 
@@ -525,7 +551,12 @@ OPSFLOW_IMAGE=ghcr.io/jiaowc/opsflow:<新版本> ./opsflow-docker.sh restart
 
 # docker-compose 一体：把 .env 里的 OPSFLOW_IMAGE 改成新版本
 docker compose pull opsflow && docker compose up -d
+
+# 离线安装包（Docker Compose 单机）：解压新版本的包，在包目录里执行；会先自动备份，出问题用 rollback.sh 回退
+sudo ./upgrade.sh             # 安装时用了 --dir 的，这里也加同样的 --dir
 ```
+
+离线安装包（docker 单服务）的升级和回退步骤见包里 `INSTALL.md` 的「升级」「回退」两节。
 
 不要用 `docker compose down -v` 升级，它会把数据库卷一起删掉。
 

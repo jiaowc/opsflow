@@ -6,7 +6,9 @@
 # - 选 tag v*：额外校验 tag、pom 版本与 VERSION 一致；lint、Helm chart 检查、Maven 测试、前端测试全部通过后，才构建双架构镜像并推送到
 #   ghcr.io/<owner>/opsflow（Dockerfile）和 ghcr.io/<owner>/opsflow-allinone（Dockerfile.allinone）；
 #   同时生成部署包（jar 包、docker 单服务、docker-compose 一体，scripts/release/package-deploy.sh）上传到该 tag 的 Release；
-#   镜像推送成功后把 Helm chart 打包推送到 oci://ghcr.io/<owner>/charts/opsflow，chart 包同时上传到该 Release
+#   镜像推送成功后把 Helm chart 打包推送到 oci://ghcr.io/<owner>/charts/opsflow，chart 包同时上传到该 Release；
+#   同时生成离线安装包（镜像打在包里，内网不用访问镜像仓库；docker-compose / docker 单服务 × amd64 / arm64，
+#   scripts/release/package-offline.sh）上传到该 Release
 name: ci
 
 # 手动运行：Actions 页 → ci → Run workflow，选分支或 tag。
@@ -36,6 +38,10 @@ jobs:
         run: bash scripts/dev/check-image-git.sh
       - name: 发布部署包（scripts/dev/check-package-deploy.sh）
         run: bash scripts/dev/check-package-deploy.sh
+      - name: Docker 改用经典镜像存储（离线包检查需要，原因见脚本开头）
+        run: bash scripts/release/docker-classic-store.sh
+      - name: 离线安装包（scripts/dev/check-package-offline.sh）
+        run: bash scripts/dev/check-package-offline.sh
       - name: shellcheck
         # 先完整输出，再只以 error 级别作为门禁（与 .gitlab-ci.yml 一致）
         run: |
@@ -254,6 +260,45 @@ jobs:
           bash scripts/release/push-chart.sh dist/opsflow-*.tgz "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
       - name: chart 包的 sha256（和其他 Release 附件一样带校验文件）
         run: cd dist && for f in opsflow-*.tgz; do sha256sum "$f" > "$f.sha256"; done
+      - name: 上传到 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: dist/*
+          fail_on_unmatched_files: true
+
+  offline:
+    # 只在选了发版 tag 时运行：等正式镜像推送完，拉取 ghcr.io/<owner>/opsflow:<版本> 打成离线安装包，上传到同一个 Release。
+    # 也等 release 任务建好 Release，四个包并行上传时不会各自抢着创建。
+    # 只拉取和 docker save，不运行镜像，amd64 机器也能打 arm64 的包，不需要 QEMU。
+    # 单个包约 150～400MB，在 Release 单文件 2GB 上限内（脚本超过 1900MB 会报错）。
+    # 某一种失败时在 Actions 页只重跑失败的任务即可：包名固定，Release 里已上传的同名附件会被覆盖
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [image-release, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    strategy:
+      # 一种失败不取消其他种，一次看全
+      fail-fast: false
+      matrix:
+        mode: [compose, docker]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Docker 改用经典镜像存储
+        # 运行机默认的 containerd 镜像存储下 arm64 离线包会失败，原因见脚本开头的说明
+        run: bash scripts/release/docker-classic-store.sh
+      - name: 生成离线安装包（${{ matrix.mode }} / ${{ matrix.arch }}）
+        # 镜像是公开包，拉取不需要登录
+        env:
+          MODE: ${{ matrix.mode }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/opsflow:${version}"
+          bash scripts/release/package-offline.sh "${version}" "${ARCH}" --mode "${MODE}" --image "${image}" --out dist
       - name: 上传到 Release
         uses: softprops/action-gh-release@v2
         with:

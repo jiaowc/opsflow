@@ -73,6 +73,7 @@ java -jar app/target/opsflow.jar     # 在项目根目录执行，从 ./config �
 - 浏览器打开 <http://localhost:8080>，初始账号 `admin` / `admin`，首次登录会被要求修改密码。
 - 也可以 `docker compose up -d --build`：从源码构建镜像，连同 MySQL 一起启动（根目录的 `docker-compose.yml` 只给开发用）。
 - 对外的部署方式（jar 包、docker 单服务、docker-compose 一体）和部署包见 [部署文档](deployment/DEPLOYMENT.md)；部署包由 `scripts/release/package-deploy.sh` 生成，改了 `deploy/` 下的脚本可以用它打包后在临时目录实测。
+- 离线安装包（镜像打在包里）由 `scripts/release/package-offline.sh <版本> <amd64|arm64> [--mode compose|docker] [--image <镜像>]` 生成，模板在 `deploy/offline/`（`__VERSION__` 等占位符，`@license-start` / `@license-else` / `@license-end` 标记行和行内 `{{L:…||…}}` 区分带不带 License 的发行版，社区版不带）。企业版用同一份脚本和模板，只通过参数改项目名、包名、镜像本地标签、文档和自检关键字，所以改模板时两边都会受影响。打包机的 Docker 要用经典镜像存储（containerd 镜像存储下拉取其他架构的镜像后 `docker save` 找不到）。`scripts/dev/check-package-offline.sh` 用空镜像检查社区版和带 License 两种包，CI 的 lint 会跑。
 
 ### 前端没有构建步骤
 
@@ -204,13 +205,14 @@ CI（`.github/workflows/ci.yml`）只手动运行：推送、打 tag、提 PR �
 
 | 任务 | 内容 |
 |---|---|
-| lint | `scripts/dev/check-version.sh`（版本号一致性，含 Helm chart 的 version / appVersion）、`shellcheck`（`scripts/` 下的 `.sh`，error 级别为门禁）、`hadolint`（`Dockerfile`） |
+| lint | `scripts/dev/check-version.sh`（版本号一致性，含 Helm chart 的 version / appVersion）、`scripts/dev/check-package-deploy.sh`（部署包）、`scripts/dev/check-package-offline.sh`（离线安装包，先由 `scripts/release/docker-classic-store.sh` 把运行机的 Docker 改成经典镜像存储）、`shellcheck`（`scripts/` 下的 `.sh`，error 级别为门禁）、`hadolint`（`Dockerfile`） |
 | helm | `scripts/dev/check-helm.sh`：`helm lint`、各组测试 values（`deploy/helm/tests/`）渲染、预期失败的配置、Pod Security `restricted` 检查、kubeconform 按 Kubernetes API schema 校验。helm、kubeconform 固定版本并核对 sha256 |
 | test | `mvn -B -ntp verify`（JDK 17）；选 `v*` tag 运行时先检查 tag、pom 版本与 `VERSION` 一致。`~/.m2/repository` 用 `actions/cache` 缓存，key 是所有 `pom.xml` 的哈希，没命中时按前缀恢复最近一次的缓存（发版改版本号后不会从零下载）；`MAVEN_OPTS` 里调大了下载遇到 429 / 503 时的重试次数和间隔 |
 | frontend | `node scripts/dev/run-frontend-tests.js --shard <i>/3`（Node 24，用 GitHub runner 镜像里预装的 Chrome），按测试文件分 3 份、3 台机器同时跑；失败时按份上传截图（`frontend-test-screenshots-<i>`）。私有仓库的 runner 只有 2 核，`node --test` 同时跑「核数 - 1」个文件，不分片时基本串行、约 5 分钟 |
 | image | 选分支时运行：构建程序镜像和体验镜像（只构建 amd64，验证能构建，不推送） |
 | image-release | 选 `v*` tag 时运行：构建双架构并发布。和 image 调用同一份 `.github/workflows/image.yml` |
 | release | 只在选 `v*` tag 运行时执行：打包 jar，生成三个部署包，上传到该 tag 的 GitHub Release |
+| offline | 只在选 `v*` tag 运行时执行，等 image-release 和 release：拉取刚发布的 `ghcr.io/<owner>/opsflow:<版本>`，由 `scripts/release/package-offline.sh` 生成四个离线安装包（Docker Compose 单机 / docker 单服务 × amd64 / arm64，各带 `.sha256`），上传到该 tag 的 Release。四种并行，一种失败不取消其他种；失败时在 Actions 页只重跑失败的那一种即可，包名固定，同名附件会被覆盖。只拉取和 `docker save`，amd64 运行机也能打 arm64 的包 |
 | chart | 只在选 `v*` tag 运行时执行，等 image-release 和 release：`helm package` 后由 `scripts/release/push-chart.sh` 推送到 `oci://ghcr.io/<owner>/charts/opsflow`：ghcr 偶尔对刚写入的清单读回 404（报 `failed to perform "Tag" on destination ... not found`，清单已推上去、只差 tag），所以失败时对同一个包重试，最多 5 次、间隔 10/20/30/40 秒，推完再按版本号拉一次核对；这个错误不要靠重跑任务补救，重跑会重新打包得到新的 digest。chart 包 `opsflow-<版本>.tgz` 和 `.sha256` 也上传到该 Release。第一次推送后 ghcr 上的 `charts/opsflow` 包默认私有，要在 GitHub 网页的包设置里改为公开 |
 
 ### 前端测试（`scripts/dev/run-frontend-tests.js`）

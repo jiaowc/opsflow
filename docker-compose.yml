@@ -38,7 +38,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ${OPSFLOW_DOCKER_IMAGE:-opsflow:1.2.2}
+    image: ${OPSFLOW_DOCKER_IMAGE:-opsflow:1.3.0}
     container_name: opsflow
     restart: unless-stopped
     depends_on:
