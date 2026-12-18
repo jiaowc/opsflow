@@ -26,7 +26,7 @@
 按 [部署文档](deployment/DEPLOYMENT.md) 选一种方式部署（jar 包、docker 单服务或 docker-compose 一体），例如 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.2.1.tar.gz && cd opsflow-compose-1.2.1
+tar xzf opsflow-compose-1.2.2.tar.gz && cd opsflow-compose-1.2.2
 cp env.example .env && vi .env      # 改两个数据库密码
 docker compose up -d
 ```
@@ -121,7 +121,7 @@ Job = 服务 + 环境 + 流水线模版 + 分支/Tag ──运行于──> 构�
 
 保存后在列表点「检测」确认可用。服务的 Git 仓库、镜像推送的仓库都依赖这里。
 
-**SonarQube 组件**（代码扫描步骤用，见 6.1「测试与代码扫描」）：组件类型选「SonarQube」，访问地址填 SonarQube 的访问地址（如 `http://sonar.example.com:9000`）。认证填 SonarQube 里生成的 Token：认证类型选「Token」，或关联「Token」类型的凭据；也可以选「账号密码」并把 Token 填在密码栏。「检测」先访问 `/api/system/status` 确认服务状态为 UP，配了 Token 再校验 Token 是否有效。也可以选「无需认证」，这时「检测」只看服务是否可用，**不代表能扫描**：匿名扫描还要在 SonarQube 里给 Anyone 开全局「执行分析」（Execute Analysis）权限，只开项目级权限时 SonarQube 9.9 LTS 实测仍会拒绝（扫描失败，提示 Not authorized）。
+**SonarQube 组件**（代码扫描步骤用，见 6.1「测试与代码扫描」）：组件类型选「SonarQube」，访问地址填 SonarQube 的访问地址（如 `http://sonar.example.com:9000`）。认证填 SonarQube 里生成的 Token：认证类型选「Token」，或关联「Token」类型的凭据；也可以选「账号密码」并把 Token 填在密码栏。「检测」先访问 `/api/system/status` 确认服务状态为 UP，配了 Token 再校验 Token 是否有效。也可以选「无需认证」，这时「检测」只看服务是否可用，**不代表能扫描**：匿名扫描还要在 SonarQube 里给 Anyone 开全局「执行分析」（Execute Analysis）权限，只开项目级权限时 SonarQube 9.9 LTS 实测仍会拒绝（扫描失败，提示 Not authorized）。访问地址是给构建节点用的（构建节点和平台都要能访问）；如果它是浏览器打不开的地址（如 `host.docker.internal`、只有内网能解析的域名），请在 SonarQube「配置 → 通用 → Server base URL」（`sonar.core.serverBaseURL`）填浏览器能访问的地址，否则「在 SonarQube 中查看」的链接打不开，见 6.1。
 
 还有服务关联着的组件不能删除，提示里会列出这些服务；先到服务里改选其他组件再删，不再使用的组件可以把状态改为「禁用」。服务关联的组件已被删除时，流水线「拉取代码」阶段会直接失败，需要在服务里重新选择组件。
 
@@ -416,7 +416,20 @@ docker build -f ${dockerfilePath} -t ${harbor}/${namespace}/${serviceName}:${tag
 | 等待质量门禁 `waitQualityGate` | 默认开：自动在命令末尾加 `-Dsonar.qualitygate.wait=true`（命令里已写就不重复加），扫描器等 SonarQube 算出门禁结果，门禁不通过时步骤失败；关掉只上传扫描结果 |
 
 - **Token 不要写进命令**：平台把组件的 Token 写进构建节点上只有当前用户能读的临时文件，再读进环境变量 `SONAR_TOKEN`（Maven、Gradle 插件和 sonar-scanner 都会读它），命令结束即删除；阶段日志、错误信息、阶段结果里出现 Token 时替换成 `***`。
-- 阶段卡片显示门禁结果（通过 / 未通过 / 未等待 / 未知），并给出「在 SonarQube 中查看」链接（取自扫描器生成的 `report-task.txt`）。平台服务端不访问 SonarQube，门禁由扫描器在构建节点上等待。
+- 阶段卡片显示门禁结果（通过 / 未通过 / 未等待 / 未知），并给出「在 SonarQube 中查看」链接（取自扫描器生成的 `report-task.txt`；执行扫描命令前会先删掉工作目录里 `target/sonar/`、`build/sonar/`、`.scannerwork/` 下上一次留下的 `report-task.txt`，本次扫描失败或没有扫描时不显示项目和链接）。平台服务端不访问 SonarQube，门禁由扫描器在构建节点上等待。
+- 「在 SonarQube 中查看」的链接由 SonarQube 按它的 Server base URL 生成；没设置时用的是扫描器访问它的地址，也就是组件地址。组件地址是构建节点用的内网地址（如 `host.docker.internal`）时，浏览器打不开这个链接：在 SonarQube「配置 → 通用 → Server base URL」（`sonar.core.serverBaseURL`）填浏览器能访问的地址即可，之后新的扫描结果链接都会用这个地址。平台不改写链接，组件地址仍只给构建节点和「检测」用。
+- 门禁未通过时，平台在**构建节点**上用 `curl` 访问 `<组件地址>/api/qualitygates/project_status` 读取本次未通过的条件（Token 经环境变量 `SONAR_TOKEN` 从标准输入交给 curl，不出现在命令参数里），卡片悬停提示带前两条，日志弹窗列出全部（最多 10 条），如「code_smells：517（要求 ≤ 0）」。项目只取本次扫描输出里门禁失败行的链接；构建节点没有 curl、或读不到时跳过，只在日志里写「未取到门禁条件」，不影响步骤结果。
+- 扫描失败、没拿到门禁结果时，卡片按扫描输出显示具体原因，错误信息末尾附排查提示：
+
+  | 卡片显示 | 判断依据（扫描输出） | 排查方向 |
+  |---|---|---|
+  | 连不上 SonarQube | `can not be reached`、`Connection refused`、`UnknownHostException` 等 | 检查组件地址，以及**构建节点**到 SonarQube 的网络；组件「检测」是从平台服务端发起的，结果可能和构建节点不同 |
+  | Token 无效或没有分析权限 | `Not authorized` | 在组件上点「检测」核对 Token；账号要有「执行分析」权限。扫描器提示里的 `sonar.login` / `sonar.password` 是旧参数名，平台已用 `SONAR_TOKEN` 传 Token，不需要另外配置；组件为「无需认证」时见下条 |
+  | 构建节点没有扫描器 | `sonar-scanner: command not found` | 在构建节点安装 sonar-scanner CLI，或改用 Maven / Gradle 插件 |
+  | 找不到 sonar 插件 | `No plugin found for prefix 'sonar'` | 扫描命令里写插件完整坐标，或在 settings.xml 的 pluginGroups 里加 `org.sonarsource.scanner.maven` |
+  | 构建节点 JDK 版本太低 | `UnsupportedClassVersionError` | 在扫描命令前切换 `JAVA_HOME`（见上） |
+
+  其他失败仍显示「没拿到质量门禁结果」，原因看错误信息和日志。
 - 构建节点要求：Gradle 项目要在构建脚本里引入 `org.sonarqube` 插件；用 sonar-scanner 要在构建节点安装 sonar-scanner CLI（或用固定版本的 `sonarsource/sonar-scanner-cli` 镜像）；构建节点的 JDK 版本要满足所用扫描器的要求：上面的 Maven 示例（sonar-maven-plugin 3.11）需要 JDK 11 及以上，其他扫描器以 SonarQube 官方文档为准。JDK 太低时扫描失败，卡片上会提示切换 JAVA_HOME。
 - 组件选了「无需认证」时不传 Token，SonarQube 要给 Anyone 开全局「执行分析」权限，否则扫描失败，卡片上会提示这一点。
 - SonarQube 社区版不支持分支分析，不同环境或分支要区分时用不同的 `sonar.projectKey`。

@@ -1780,6 +1780,33 @@ function pipelineReportGateKey(report) {
     return PIPELINE_REPORT_GATES.includes(gate) ? gate : 'UNKNOWN';
 }
 
+/** 代码扫描没拿到门禁结果时后端给出的失败原因（report.reason），各有一句文案 pipeline.report.scanReason.* */
+const PIPELINE_SCAN_REASONS = ['unreachable', 'unauthorized', 'scanner_missing', 'plugin_prefix', 'jdk'];
+
+/** 门禁一项的文字：没拿到结果且有认识的失败原因时显示原因，否则显示门禁结果 */
+function pipelineScanGateText(report) {
+    const gate = pipelineReportGateKey(report);
+    if (gate === 'UNKNOWN' && PIPELINE_SCAN_REASONS.includes(report.reason)) {
+        return t('pipeline.report.scanReason.' + report.reason);
+    }
+    return t('pipeline.report.gate.' + gate);
+}
+
+/** 未通过的门禁条件（report.gateConditions），只取对象项 */
+function pipelineGateConditions(report) {
+    return Array.isArray(report && report.gateConditions)
+        ? report.gateConditions.filter(c => c && typeof c === 'object')
+        : [];
+}
+
+/** 一条未通过条件的纯文本：code_smells：517（要求 ≤ 0）。GT 表示大于阈值不通过，要求写成 ≤；LT 写成 ≥ */
+function pipelineGateConditionText(c) {
+    const op = c.comparator === 'GT' ? '≤' : (c.comparator === 'LT' ? '≥' : String(c.comparator || ''));
+    // t() 用 String.replace 插值，参数里的 $ 要写成 $$
+    const arg = v => String(v == null ? '' : v).replace(/\$/g, '$$$$');
+    return t('pipeline.report.gateCondition', { metric: arg(c.metric), actual: arg(c.actual), op: arg(op), threshold: arg(c.threshold) });
+}
+
 /** 结果的一句话文字（用于 title，纯文本）；没有可显示的结果返回空串 */
 function pipelineStageReportText(report) {
     if (!report || typeof report !== 'object') return '';
@@ -1792,7 +1819,9 @@ function pipelineStageReportText(report) {
         return t(report.reportsMissing ? 'pipeline.report.reportsMissing' : 'pipeline.report.noReport');
     }
     if (report.kind === 'code_scan') {
-        return t('pipeline.report.gate.' + pipelineReportGateKey(report));
+        const text = pipelineScanGateText(report);
+        const conditions = pipelineReportGateKey(report) === 'ERROR' ? pipelineGateConditions(report).slice(0, 2) : [];
+        return conditions.length ? text + t('pipeline.report.gateConditionsSep') + conditions.map(pipelineGateConditionText).join('；') : text;
     }
     return '';
 }
@@ -1822,7 +1851,7 @@ function renderPipelineReportCounts(report, compact) {
 
 function renderPipelineReportGate(report) {
     const gate = pipelineReportGateKey(report);
-    return `<span class="stage-report-gate is-${/* html-safe: 固定取值 */ gate.toLowerCase()}">${t('pipeline.report.gate.' + gate)}</span>`;
+    return `<span class="stage-report-gate is-${/* html-safe: 固定取值 */ gate.toLowerCase()}">${escapeHtml(pipelineScanGateText(report))}</span>`;
 }
 
 /** 阶段卡片：阶段条下一行，列出有结果的质量步骤（点击打开该阶段日志）；没有就不输出 */
@@ -1845,6 +1874,14 @@ function renderPipelineStageReportsRow(jobId, stages) {
     return items.length ? `<div class="pipeline-stage-reports">${/* html-safe: 已转义 */ items.join('')}</div>` : '';
 }
 
+/** 日志弹窗里未通过的门禁条件列表；没有条件（或门禁不是未通过）返回空串 */
+function renderPipelineGateConditions(report) {
+    const conditions = pipelineReportGateKey(report) === 'ERROR' ? pipelineGateConditions(report) : [];
+    if (!conditions.length) return '';
+    const items = conditions.map(c => `<li class="stage-report-condition">${escapeHtml(pipelineGateConditionText(c))}</li>`).join('');
+    return `<div class="stage-report-conditions"><span class="stage-report-conditions-title">${t('pipeline.report.gateConditions')}</span><ul>${/* html-safe: 已转义 */ items}</ul></div>`;
+}
+
 /** 日志弹窗顶部的结果条（stepType 暂不参与判断，以 report.kind 为准）；没有结果返回空串 */
 function renderPipelineStageLogReport(report) {
     if (!pipelineStageReportText(report)) return '';
@@ -1855,6 +1892,7 @@ function renderPipelineStageLogReport(report) {
             ${renderPipelineReportGate(report)}
             ${report.projectKey ? `<span class="stage-report-muted">${t('pipeline.report.projectKey')} <code>${escapeHtml(report.projectKey)}</code></span>` : ''}
             ${url ? `<a class="stage-report-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${t('pipeline.report.openSonar')}</a>` : ''}
+            ${/* html-safe: 已转义 */ renderPipelineGateConditions(report)}
         </div>`;
     }
     const known = pipelineReportCountsKnown(report);

@@ -1273,12 +1273,12 @@ body.error-page {
     gap: 18px;
 }
 
-/* 网格项默认最小宽度是内容宽度，单行省略的长文字（最近失败原因）会把列撑开；设 0 让列宽只按 2:1 分配 */
+/* 网格项默认最小宽度是内容宽度，长文字会把列撑开；设 0 让列宽只按 2:1 分配 */
 .stats-layout > .card {
     min-width: 0;
 }
 
-/* 工作台第二排没有发布漏斗（社区版）时，构建趋势占满整行；类由 statistics.js 切换 */
+/* 只有一张卡片的一排占满整行：第二排没有发布漏斗（社区版）时构建趋势占满，类由 statistics.js 切换；第三排只有「运行中」，类写在 dashboard.html 上 */
 .stats-layout.overview-secondary-single {
     grid-template-columns: 1fr;
 }
@@ -1360,7 +1360,7 @@ body.error-page {
     padding: 8px 0;
 }
 
-/* 工作台「运行中」为空：卡片收成一行（标题和空文案同一行），不被同排卡片拉高 */
+/* 工作台「运行中」为空：卡片收成一行（标题和空文案同一行） */
 .card.overview-card-inline-empty {
     align-self: start;
     display: flex;
@@ -1376,37 +1376,6 @@ body.error-page {
 
 .card.overview-card-inline-empty .stats-list-empty {
     padding: 0;
-}
-
-/* 工作台「最近失败」：任务名 + 时间 / 服务行 / 失败原因行 */
-.overview-failure-main {
-    flex: 1;
-    min-width: 0;
-}
-
-.overview-failure-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.overview-failure-head .stats-list-time {
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-}
-
-.overview-failure-reason {
-    margin-top: 6px;
-    font-size: 12px;
-    color: var(--danger-text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.overview-failure-msg {
-    font-family: var(--font-mono);
 }
 
 .overview-action-grid {
@@ -4286,6 +4255,27 @@ td .btn-primary {
 
 .stage-report-link {
     color: var(--primary);
+}
+
+/* 代码扫描门禁未通过的条件：占满结果条一行，列在门禁结果和链接下面 */
+.stage-report-conditions {
+    flex-basis: 100%;
+    color: var(--text-2);
+}
+
+.stage-report-conditions-title {
+    font-size: var(--fs-xs);
+    color: var(--text-3);
+}
+
+.stage-report-conditions ul {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+.stage-report-condition {
+    font-family: var(--font-mono);
+    font-size: var(--fs-xs);
 }
 
 .stage-report-cases {
