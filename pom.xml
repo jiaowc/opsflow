@@ -29,7 +29,7 @@
     <properties>
         <!-- 版本号：必须与根目录 VERSION 一致；
              子模块 parent 版本写 ${revision}，安装 / 打包时由 flatten-maven-plugin 替换成实际版本 -->
-        <revision>1.2.0</revision>
+        <revision>1.2.1</revision>
         <java.version>17</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <mybatis-plus.version>3.5.3.1</mybatis-plus.version>

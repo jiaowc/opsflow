@@ -6,7 +6,9 @@
 
 const INBOX_PAGE_SIZES = [20, 50, 100];
 const INBOX_KEYWORD_MAX = 50;
-const INBOX_KNOWN_TYPES = ['pipeline', 'approval', 'system'];
+const INBOX_KNOWN_TYPES = ['pipeline', 'system'];
+/** 扩展注册的消息类型：value → 文案 key（如企业版审批扩展注册 approval） */
+const inboxExtraTypes = new Map();
 
 const inboxPageState = {
     page: 1,
@@ -35,7 +37,38 @@ function buildInboxPageQuery(state) {
 window.buildInboxPageQuery = buildInboxPageQuery;
 
 function inboxTypeLabel(msgType) {
-    return INBOX_KNOWN_TYPES.includes(msgType) ? t('inbox.type.' + msgType) : (msgType || '-');
+    if (INBOX_KNOWN_TYPES.includes(msgType)) return t('inbox.type.' + msgType);
+    if (inboxExtraTypes.has(msgType)) return t(inboxExtraTypes.get(msgType));
+    return msgType || '-';
+}
+
+/**
+ * 扩展点：登记一种消息类型（社区版只有流水线、系统两种）。类型筛选里追加一项（文案随界面语言切换），
+ * 列表的类型列显示其名称；同一类型重复登记只保留一项。
+ * @param {string} value    消息的 msgType
+ * @param {string} labelKey 显示名称的文案 key，由扩展自己的文案包提供
+ */
+function registerInboxMessageType(value, labelKey) {
+    if (!value || !labelKey || INBOX_KNOWN_TYPES.includes(value)) return;
+    inboxExtraTypes.set(value, labelKey);
+    syncInboxTypeOptions();
+}
+window.registerInboxMessageType = registerInboxMessageType;
+
+/** 把扩展登记的类型补进类型筛选（登记时页面结构可能还没生成，打开页面时再补一次） */
+function syncInboxTypeOptions() {
+    const select = document.getElementById('inboxTypeFilter');
+    if (!select) return;
+    inboxExtraTypes.forEach((labelKey, value) => {
+        let option = Array.from(select.options).find(o => o.value === value);
+        if (!option) {
+            option = document.createElement('option');
+            option.value = value;
+            select.appendChild(option);
+        }
+        option.setAttribute('data-i18n', labelKey);
+        option.textContent = t(labelKey);
+    });
 }
 
 function isInboxUnread(m) {
@@ -168,6 +201,7 @@ function syncInboxToolbar() {
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-pressed', String(on));
     });
+    syncInboxTypeOptions();
     const type = document.getElementById('inboxTypeFilter');
     if (type && type.value !== inboxPageState.msgType) type.value = inboxPageState.msgType;
 }

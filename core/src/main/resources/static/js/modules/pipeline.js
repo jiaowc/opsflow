@@ -1732,7 +1732,7 @@ function gotoPipelineStageViewPage(page) {
 }
 window.gotoPipelineStageViewPage = gotoPipelineStageViewPage;
 
-/** 阶段状态归类：success / failed / running / pending（未执行、跳过、未知都算 pending） */
+/** 阶段状态归类：success / failed / running / skipped（如回滚时跳过的测试、代码扫描）/ pending（未执行、未知都算 pending） */
 function pipelineStageTone(status) {
     switch ((status || '').toUpperCase()) {
         case 'SUCCESS':
@@ -1741,6 +1741,8 @@ function pipelineStageTone(status) {
         case 'FAILED': return 'failed';
         case 'IN_PROGRESS':
         case 'RUNNING': return 'running';
+        case 'SKIPPED':
+        case 'SKIP': return 'skipped';
         default: return 'pending';
     }
 }
@@ -1758,7 +1760,7 @@ function formatStageDuration(ms) {
  *  段宽不再用它，各段等宽 */
 function pipelineStageElapsedMillis(stage, now) {
     const tone = pipelineStageTone(stage.status);
-    if (tone === 'pending') return 0;
+    if (tone === 'pending' || tone === 'skipped') return 0;
     if (tone === 'running' && stage.startTimeMillis) {
         return Math.max(0, (now || Date.now()) - Number(stage.startTimeMillis));
     }
@@ -1909,11 +1911,14 @@ function renderPipelineStageBar(build) {
         const name = stage.name || t('pipeline.stage.fallback');
         const duration = tone === 'running' ? formatStageDuration(ms) : (stage.durationText || formatStageDuration(ms));
         const statusText = t('pipeline.stage.tone.' + tone);
+        // 已跳过的段：段内第二项写「已跳过」而不是耗时（耗时恒为 0），悬停也不带耗时
+        const detail = tone === 'skipped' ? statusText : duration;
         const label = tone === 'pending'
             ? ''
-            : `<span class="pipeline-stage-seg-label"><span class="pipeline-stage-seg-name">${escapeHtml(name)}</span><span class="pipeline-stage-seg-sep"> · </span><span class="pipeline-stage-seg-duration">${escapeHtml(duration)}</span></span>`;
+            : `<span class="pipeline-stage-seg-label"><span class="pipeline-stage-seg-name">${escapeHtml(name)}</span><span class="pipeline-stage-seg-sep"> · </span><span class="pipeline-stage-seg-duration">${escapeHtml(detail)}</span></span>`;
+        const titleText = tone === 'skipped' ? `${name} · ${statusText}` : `${name} · ${duration} · ${statusText}`;
         return `<div class="pipeline-stage-seg is-${/* html-safe: 固定值 */ tone}"
-             title="${escapeHtml(name)} · ${escapeHtml(duration)} · ${escapeHtml(statusText)}${escapeHtml(pipelineStageReportTitleSuffix(stage))}"
+             title="${escapeHtml(titleText)}${escapeHtml(pipelineStageReportTitleSuffix(stage))}"
              data-pipeline-action="stage-log"
              data-job-id="${escapeHtml(jobId)}"
              data-stage-id="${escapeHtml(stage.id)}"

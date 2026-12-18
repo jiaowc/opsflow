@@ -4020,9 +4020,15 @@ td .btn-primary {
     color: var(--info-text);
 }
 
-.pipeline-stage-seg.is-pending {
+.pipeline-stage-seg.is-pending,
+.pipeline-stage-seg.is-skipped {
     background: transparent;
     border: 1px dashed var(--border-strong);
+}
+
+/* 已跳过（如回滚时跳过的测试步骤）：虚线框同未执行，段内写「阶段名 · 已跳过」，用次要文字色 */
+.pipeline-stage-seg.is-skipped {
+    color: var(--text-3);
 }
 
 .pipeline-stage-seg:hover {

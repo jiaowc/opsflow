@@ -7,6 +7,7 @@
  * - 清空已读：先取已读总数写进确认框，没有已读消息时只提示；
  * - 分页沿用公共分页栏；删光最后一页时退回上一页；
  * - 铃铛下拉底部「查看全部」打开 /inbox；中英文文案。
+ * 社区版不提审批、扩展注册消息类型见 inbox-message-types.test.js。
  * fixture：fixtures/inbox-page.html（真实 dashboard.html 结构 + i18n、core.js、utils.js、ui.js、inbox.js、inbox-page.js）。
  */
 const assert = require('node:assert');
@@ -71,7 +72,7 @@ function msg(id, extra) {
 
 const SAMPLE = [
     msg(3, { title: '发布成功：demo-order', linkPath: '/pipeline?job=12' }),
-    msg(2, { title: '待你审批：上线 demo-pay', msgType: 'approval', readFlag: 1 }),
+    msg(2, { title: '维护通知：今晚升级', msgType: 'system', readFlag: 1 }),
     msg(1, { title: '系统通知', msgType: 'system', content: XSS + '\n第二行' })
 ];
 
@@ -100,13 +101,13 @@ suite('站内信：我的消息页', '/__test__/core/inbox-page.html', ({ test }
     test('查询参数：空的筛选项不带，关键字去首尾空白、最多 50 个字', async page => {
         const r = await page.eval(`({
             plain: buildInboxPageQuery({ page: 1, size: 20, readFlag: '', msgType: '', keyword: '   ' }),
-            full: buildInboxPageQuery({ page: 3, size: 50, readFlag: '0', msgType: 'approval', keyword: '  上线 demo ' }),
+            full: buildInboxPageQuery({ page: 3, size: 50, readFlag: '0', msgType: 'system', keyword: '  上线 demo ' }),
             read: buildInboxPageQuery({ page: 0, size: 20, readFlag: '1', msgType: '', keyword: '' }),
             bad: buildInboxPageQuery({ page: 1, size: 20, readFlag: '2', msgType: '', keyword: '' }),
             long: new URLSearchParams(buildInboxPageQuery({ page: 1, size: 20, keyword: 'x'.repeat(60) })).get('keyword').length
         })`);
         assert.strictEqual(r.plain, 'page=1&size=20');
-        assert.strictEqual(r.full, 'page=3&size=50&readFlag=0&msgType=approval&keyword=%E4%B8%8A%E7%BA%BF+demo');
+        assert.strictEqual(r.full, 'page=3&size=50&readFlag=0&msgType=system&keyword=%E4%B8%8A%E7%BA%BF+demo');
         assert.strictEqual(r.read, 'page=1&size=20&readFlag=1');
         assert.strictEqual(r.bad, 'page=1&size=20');
         assert.strictEqual(r.long, 50);
@@ -117,7 +118,7 @@ suite('站内信：我的消息页', '/__test__/core/inbox-page.html', ({ test }
         await page.eval(load);
         const r = await page.eval(rows);
         assert.deepStrictEqual(r.map(x => [x.id, x.unread, x.dot, x.type]),
-            [['3', true, true, '流水线'], ['2', false, false, '审批'], ['1', true, true, '系统']]);
+            [['3', true, true, '流水线'], ['2', false, false, '系统'], ['1', true, true, '系统']]);
         assert.deepStrictEqual(r[0].actions, ['查看', '前往', '删除']);
         assert.deepStrictEqual(r[1].actions, ['查看', '删除']);
         const weight = await page.eval(`({
@@ -328,12 +329,12 @@ suite('站内信：我的消息页', '/__test__/core/inbox-page.html', ({ test }
         })()`);
         assert.strictEqual(r.title, 'My messages');
         assert.deepStrictEqual(r.filters, ['All', 'Unread', 'Read']);
-        assert.strictEqual(r.type, 'Approval');
+        assert.strictEqual(r.type, 'System');
         assert.deepStrictEqual(r.actions, ['View', 'Open', 'Delete']);
         assert.strictEqual(r.bulk, '3 selected');
         assert.strictEqual(r.viewAll, 'View all');
         // 只有消息本身（测试数据）是中文
-        const chrome = r.text.replace(/发布成功：demo-order|待你审批：上线 demo-pay|系统通知/g, '');
+        const chrome = r.text.replace(/发布成功：demo-order|维护通知：今晚升级|系统通知/g, '');
         assert.doesNotMatch(chrome, /[\u4e00-\u9fff]/, chrome);
         await page.eval(`(window.__p = batchDeleteInbox(), true)`);
         assert.strictEqual(await answerConfirm(page, false), 'Delete the 3 selected messages? This cannot be undone.');
