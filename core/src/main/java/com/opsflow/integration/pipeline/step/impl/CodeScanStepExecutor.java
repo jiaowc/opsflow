@@ -13,9 +13,15 @@ import com.opsflow.integration.pipeline.StageLogHelper;
 import com.opsflow.integration.pipeline.step.StepExecutionResult;
 import com.opsflow.integration.pipeline.step.StepExecutor;
 import com.opsflow.integration.sonar.SonarQubeAuth;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -33,7 +39,11 @@ import java.util.regex.Pattern;
  *   <li>Token 取自组件（或关联的凭据）的 token / apiKey / password，经 600 临时文件读进环境变量 SONAR_TOKEN，
  *       命令回显、阶段日志、错误信息、阶段结果里都不出现；组件选了「无需认证」就不传；</li>
  *   <li>等待质量门禁（默认开）时自动追加 {@code -Dsonar.qualitygate.wait=true}，门禁不通过扫描器会以非 0 退出，步骤失败；</li>
- *   <li>门禁结果从输出里的 {@code QUALITY GATE STATUS: PASSED|FAILED} 取，项目和链接从 report-task.txt 取；</li>
+ *   <li>门禁结果从输出里的 {@code QUALITY GATE STATUS: PASSED|FAILED} 取，项目和链接从 report-task.txt 取；
+ *       工作目录跨构建保留，扫描前先删掉上一次留下的 report-task.txt，本次失败或没扫描时不会读到旧的项目和链接；</li>
+ *   <li>扫描失败时按输出归类（{@code report.reason}：连不上、认证被拒、没有扫描器、找不到插件前缀、JDK 太低），错误信息附中文提示；</li>
+ *   <li>门禁未通过时，在构建节点上用 curl 查本次未通过的条件（{@code report.gateConditions}），项目 key 只取本次输出里门禁失败行的链接，
+ *       不用 report-task.txt（工作目录里可能是上一次扫描留下的）；查不到就跳过，不影响步骤结果；</li>
  *   <li>回滚时跳过本步骤（见 NativePipelineExecutor.rollbackSkipReason）。</li>
  * </ul>
  */
@@ -52,6 +62,28 @@ public class CodeScanStepExecutor implements StepExecutor {
 
     private static final Pattern GATE_STATUS = Pattern.compile("QUALITY GATE STATUS:\\s*(PASSED|FAILED)");
     private static final Pattern VIEW_DETAILS = Pattern.compile("View details on (https?://\\S+)");
+    /** 门禁失败行里本次分析的链接（Maven、Gradle 插件和 sonar-scanner 写法相同） */
+    private static final Pattern GATE_FAILED_LINK = Pattern.compile("QUALITY GATE STATUS:\\s*FAILED\\s*-\\s*View details on (https?://\\S+)");
+    private static final Pattern LINK_PROJECT_ID = Pattern.compile("[?&]id=([^&#\\s]+)");
+    /** 能放进命令的项目 key（SonarQube 的 key 只允许这些字符） */
+    private static final Pattern SAFE_PROJECT_KEY = Pattern.compile("[A-Za-z0-9_.:\\-]{1,400}");
+    /** 能放进 curl 配置的 Token（SonarQube 生成的 Token 只有这些字符） */
+    private static final Pattern SAFE_TOKEN = Pattern.compile("[A-Za-z0-9_\\-]+");
+    static final String CONDITIONS_BEGIN = "__OPSFLOW_GATE_BEGIN__";
+    static final String CONDITIONS_END = "__OPSFLOW_GATE_END__";
+    static final String CONDITIONS_NO_CURL = "__OPSFLOW_GATE_NOCURL__";
+    /** 未通过的条件最多记几条、每个值最多多少字符 */
+    private static final int MAX_CONDITIONS = 10;
+    private static final int CONDITION_VALUE_MAX_CHARS = 200;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    static final String REASON_UNREACHABLE = "unreachable";
+    static final String REASON_UNAUTHORIZED = "unauthorized";
+    static final String REASON_SCANNER_MISSING = "scanner_missing";
+    static final String REASON_PLUGIN_PREFIX = "plugin_prefix";
+    static final String REASON_JDK = "jdk";
+    private static final Pattern SCANNER_NOT_FOUND = Pattern.compile("sonar-scanner:\\s*(command )?not found");
+
     /** Maven 插件、Gradle 插件、sonar-scanner 写 report-task.txt 的位置，取第一个存在的 */
     static final List<String> REPORT_TASK_FILES = List.of(
         "target/sonar/report-task.txt", "build/sonar/report-task.txt", ".scannerwork/report-task.txt");
@@ -134,7 +166,8 @@ public class CodeScanStepExecutor implements StepExecutor {
             StageLogHelper.appendSection(logBuilder, context, "命令输出");
 
             Set<String> secrets = token != null ? Collections.singleton(token) : Collections.emptySet();
-            String fullCommand = (token != null ? ShellSecrets.exportSecretEnv(TOKEN_ENV, token) : "") + scanCommand;
+            String fullCommand = staleReportTaskCleanup()
+                + (token != null ? ShellSecrets.exportSecretEnv(TOKEN_ENV, token) : "") + scanCommand;
             log.info("执行代码扫描: {} 在目录: {} 节点: {}", scanCommand, workspace, nodeDesc);
             NodeCommandHelper.CommandResult run = nodeCommandHelper.runOnBuildNode(context, fullCommand, workspace, secrets);
             StageLogHelper.appendCommandResult(logBuilder, context, run);
@@ -159,22 +192,23 @@ public class CodeScanStepExecutor implements StepExecutor {
             }
 
             if (GATE_ERROR.equals(gate)) {
+                List<Map<String, String>> conditions = readGateConditions(context, workspace, hostUrl, token, output, secrets, logBuilder);
+                if (!conditions.isEmpty()) {
+                    report.put("report.gateConditions", MAPPER.writeValueAsString(conditions));
+                }
                 return fail(result, context, logBuilder, "质量门禁未通过"
+                    + (conditions.isEmpty() ? "" : "（" + describeConditions(conditions) + "）")
                     + (dashboardUrl != null ? "，详情见 " + dashboardUrl : ""));
             }
             if (!run.isSuccess()) {
-                String reason = failureSummary(output);
-                if (reason == null) {
-                    reason = ShellSecrets.mask(run.getErrorMessage(), secrets);
+                String summary = failureSummary(output);
+                if (summary == null) {
+                    summary = ShellSecrets.mask(run.getErrorMessage(), secrets);
                 }
-                String hint = token == null && containsIgnoreCase(output, "not authorized")
-                    ? "。组件为无需认证：SonarQube 要给 Anyone 开全局「执行分析」权限，或给组件配 Token"
-                    : "";
-                if (containsIgnoreCase(output, "unsupportedclassversionerror") || containsIgnoreCase(output, "class file version")) {
-                    hint += "。构建节点的 JDK 版本太低：sonar-maven-plugin 3.11 需要 JDK 11 及以上，可在扫描命令前切换 JAVA_HOME";
-                }
+                String reason = failureReason(output + "\n" + ShellSecrets.mask(run.getErrorMessage(), secrets));
+                putIfPresent(report, "report.reason", reason);
                 return fail(result, context, logBuilder, "代码扫描失败，退出码 " + run.getExitCode()
-                    + (reason != null ? ": " + reason : "") + hint);
+                    + (summary != null ? ": " + summary : "") + failureHint(reason, token != null, hostUrl));
             }
             result.setLog(StageLogHelper.finalLog(context, logBuilder));
             result.setSuccess(true);
@@ -187,6 +221,170 @@ public class CodeScanStepExecutor implements StepExecutor {
             StageLogHelper.emitLine(context, "[异常] " + message);
         }
         return result;
+    }
+
+    /** 按扫描输出归类失败原因；归不了类返回 null */
+    static String failureReason(String text) {
+        if (text == null) {
+            return null;
+        }
+        String lower = text.toLowerCase();
+        if (lower.contains("unsupportedclassversionerror") || lower.contains("class file version")) {
+            return REASON_JDK;
+        }
+        if (lower.contains("no plugin found for prefix 'sonar'")) {
+            return REASON_PLUGIN_PREFIX;
+        }
+        if (SCANNER_NOT_FOUND.matcher(lower).find()) {
+            return REASON_SCANNER_MISSING;
+        }
+        if (lower.contains("not authorized")) {
+            return REASON_UNAUTHORIZED;
+        }
+        if (lower.contains("can not be reached") || lower.contains("connection refused") || lower.contains("unknownhostexception")
+                || lower.contains("no route to host") || lower.contains("connect timed out")) {
+            return REASON_UNREACHABLE;
+        }
+        return null;
+    }
+
+    /** 失败原因对应的中文提示（接在错误信息末尾）；没有提示返回空串 */
+    static String failureHint(String reason, boolean hasToken, String hostUrl) {
+        if (reason == null) {
+            return "";
+        }
+        switch (reason) {
+            case REASON_JDK:
+                return "。构建节点的 JDK 版本太低：sonar-maven-plugin 3.11 需要 JDK 11 及以上，可在扫描命令前切换 JAVA_HOME";
+            case REASON_PLUGIN_PREFIX:
+                return "。Maven 找不到 sonar 插件前缀：请在扫描命令里写插件完整坐标"
+                    + "（org.sonarsource.scanner.maven:sonar-maven-plugin:<版本>:sonar），或在 settings.xml 的 pluginGroups 里加 org.sonarsource.scanner.maven";
+            case REASON_SCANNER_MISSING:
+                return "。构建节点没有安装 sonar-scanner，或不在 PATH 里：请在构建节点安装 sonar-scanner CLI，或改用 Maven / Gradle 插件";
+            case REASON_UNAUTHORIZED:
+                return hasToken
+                    ? "。Token 无效、已过期，或这个账号没有「执行分析」权限，请在组件上点「检测」核对；"
+                        + "扫描器提示里的 sonar.login / sonar.password 是旧参数名，平台已用环境变量 SONAR_TOKEN 传 Token，不需要另外配置"
+                    : "。组件为无需认证：SonarQube 要给 Anyone 开全局「执行分析」权限，或给组件配 Token";
+            case REASON_UNREACHABLE:
+                return "。构建节点连不上 SonarQube（" + hostUrl + "）：请检查组件地址，以及构建节点到 SonarQube 的网络；"
+                    + "组件「检测」是从平台服务端发起的，结果可能和构建节点不同";
+            default:
+                return "";
+        }
+    }
+
+    /** 本次输出里门禁失败行链接中的项目 key；没有链接或 key 含不允许的字符时返回 null */
+    static String failedGateProjectKey(String output) {
+        String link = lastMatch(GATE_FAILED_LINK, output);
+        if (link == null) {
+            return null;
+        }
+        Matcher m = LINK_PROJECT_ID.matcher(link);
+        if (!m.find()) {
+            return null;
+        }
+        String key;
+        try {
+            key = URLDecoder.decode(m.group(1), StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return null;
+        }
+        return SAFE_PROJECT_KEY.matcher(key).matches() ? key : null;
+    }
+
+    /**
+     * 门禁未通过时查本次未通过的条件：在构建节点上用 curl 访问 api/qualitygates/project_status（和扫描同一条网络路径），
+     * Token 用 SONAR_TOKEN 经 curl 配置从标准输入传入，不出现在命令参数里。只认本次输出里的项目 key，查回的状态也必须是 ERROR；
+     * 任何一步取不到都返回空表，只在日志里写一行。
+     */
+    private List<Map<String, String>> readGateConditions(PipelineExecutionContext context, String workspace, String hostUrl,
+                                                         String token, String output, Set<String> secrets, StringBuilder logBuilder) {
+        String projectKey = failedGateProjectKey(output);
+        if (projectKey == null || hostUrl.contains("'") || (token != null && !SAFE_TOKEN.matcher(token).matches())) {
+            return Collections.emptyList();
+        }
+        String url;
+        try {
+            url = hostUrl + "/api/qualitygates/project_status?projectKey=" + URLEncoder.encode(projectKey, StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+        String curl = "curl -sS -m 10 " + (token != null ? "-K - " : "") + "'" + url + "'";
+        String cmd = (token != null ? ShellSecrets.exportSecretEnv(TOKEN_ENV, token) : "")
+            + "if ! command -v curl >/dev/null 2>&1; then echo " + CONDITIONS_NO_CURL + "; exit 0; fi; "
+            + "echo " + CONDITIONS_BEGIN + "; "
+            + (token != null ? "printf 'user = \"%s:\"\\n' \"$" + TOKEN_ENV + "\" | " : "") + curl + "; "
+            + "echo; echo " + CONDITIONS_END;
+        String failure;
+        try {
+            NodeCommandHelper.CommandResult read = nodeCommandHelper.captureOnBuildNode(context, cmd, workspace);
+            String text = read != null ? ShellSecrets.mask(read.getOutput(), secrets) : null;
+            List<Map<String, String>> conditions = text != null ? parseGateConditions(text) : null;
+            if (conditions != null) {
+                if (!conditions.isEmpty()) {
+                    StageLogHelper.appendKv(logBuilder, context, "未通过的条件", describeConditions(conditions));
+                }
+                return conditions;
+            }
+            failure = text != null && text.contains(CONDITIONS_NO_CURL) ? "构建节点没有 curl" : "SonarQube 没有返回本次的门禁条件";
+        } catch (Exception e) {
+            failure = ShellSecrets.mask(e.getMessage(), secrets);
+        }
+        StageLogHelper.appendKv(logBuilder, context, "门禁条件", "未取到门禁条件（" + failure + "），请在 SonarQube 项目页查看");
+        return Collections.emptyList();
+    }
+
+    /** 解析标记行之间的 project_status 响应；状态不是 ERROR 或解析不了返回 null，否则返回未通过的条件（可能为空） */
+    static List<Map<String, String>> parseGateConditions(String text) {
+        int begin = text.indexOf(CONDITIONS_BEGIN);
+        int end = text.indexOf(CONDITIONS_END, Math.max(begin, 0));
+        if (begin < 0 || end < 0) {
+            return null;
+        }
+        JsonNode status;
+        try {
+            status = MAPPER.readTree(text.substring(begin + CONDITIONS_BEGIN.length(), end).trim()).path("projectStatus");
+        } catch (Exception e) {
+            return null;
+        }
+        if (!GATE_ERROR.equals(status.path("status").asText())) {
+            return null;
+        }
+        List<Map<String, String>> list = new ArrayList<>();
+        for (JsonNode c : status.path("conditions")) {
+            if (list.size() >= MAX_CONDITIONS) {
+                break;
+            }
+            if (!GATE_ERROR.equals(c.path("status").asText())) {
+                continue;
+            }
+            Map<String, String> item = new LinkedHashMap<>();
+            item.put("metric", cutValue(c.path("metricKey").asText("")));
+            item.put("comparator", cutValue(c.path("comparator").asText("")));
+            item.put("threshold", cutValue(c.path("errorThreshold").asText("")));
+            item.put("actual", cutValue(c.path("actualValue").asText("")));
+            list.add(item);
+        }
+        return list;
+    }
+
+    private static String cutValue(String value) {
+        return value.length() <= CONDITION_VALUE_MAX_CHARS ? value : value.substring(0, CONDITION_VALUE_MAX_CHARS) + "…";
+    }
+
+    /** 错误信息和日志里的条件说明：code_smells 为 517，要求 ≤ 0；…（最多列 3 条） */
+    static String describeConditions(List<Map<String, String>> conditions) {
+        List<String> parts = new ArrayList<>();
+        for (Map<String, String> c : conditions) {
+            if (parts.size() >= 3) {
+                parts.add("等 " + conditions.size() + " 条");
+                break;
+            }
+            String op = "GT".equals(c.get("comparator")) ? "≤" : "LT".equals(c.get("comparator")) ? "≥" : c.get("comparator");
+            parts.add(c.get("metric") + " 为 " + c.get("actual") + "，要求 " + op + " " + c.get("threshold"));
+        }
+        return String.join("；", parts);
     }
 
     /** 失败摘要最多取几条 ERROR 行、每条最多多少字符 */
@@ -283,6 +481,11 @@ public class CodeScanStepExecutor implements StepExecutor {
             found = m.group(1);
         }
         return found;
+    }
+
+    /** 扫描前删掉工作目录里三个固定位置的 report-task.txt（上一次扫描留下的），只删这三个文件 */
+    static String staleReportTaskCleanup() {
+        return "rm -f " + String.join(" ", REPORT_TASK_FILES) + "; ";
     }
 
     /** 读第一个存在的 report-task.txt（key=value 每行一项），取不到时返回空表 */

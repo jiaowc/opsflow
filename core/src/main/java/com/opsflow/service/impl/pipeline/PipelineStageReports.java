@@ -14,7 +14,7 @@ import java.util.Set;
 
 /**
  * 阶段结果（report）：从 {@code build_job_stage.output_data} 里取 {@code report.} 开头的键，去掉前缀，
- * 数字、布尔和失败用例转成对应类型，交给阶段视图和阶段日志接口。其他输出不往前端送。
+ * 数字、布尔、失败用例和未通过的门禁条件转成对应类型，交给阶段视图和阶段日志接口。其他输出不往前端送。
  * <p>只有成功或失败的阶段才带结果；运行中、等待中、被跳过的阶段为 null。字段约定见步骤执行器（测试、代码扫描）。</p>
  */
 final class PipelineStageReports {
@@ -24,7 +24,8 @@ final class PipelineStageReports {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Set<String> INT_KEYS = new HashSet<>(Arrays.asList("total", "passed", "failed", "skipped", "files"));
     private static final Set<String> BOOL_KEYS = new HashSet<>(Arrays.asList("truncated", "reportsMissing"));
-    private static final String CASES_KEY = "failedCases";
+    /** 值是 JSON 数组的键：测试的失败用例、代码扫描未通过的门禁条件 */
+    private static final Set<String> LIST_KEYS = new HashSet<>(Arrays.asList("failedCases", "gateConditions"));
 
     private PipelineStageReports() {
     }
@@ -81,7 +82,7 @@ final class PipelineStageReports {
         if (BOOL_KEYS.contains(name)) {
             return "true".equalsIgnoreCase(value);
         }
-        if (CASES_KEY.equals(name)) {
+        if (LIST_KEYS.contains(name)) {
             if (value == null || value.trim().isEmpty()) {
                 return Collections.emptyList();
             }

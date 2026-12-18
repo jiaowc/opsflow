@@ -2,13 +2,6 @@
 OpsFlowI18n.register({
     zh: {
         'statistics.running.empty': '当前没有运行中的任务',
-        'statistics.failures.empty': '最近没有失败记录',
-        'statistics.failures.at': '失败于「{stage}」：',
-        'statistics.failures.atOnly': '失败于「{stage}」',
-        'statistics.time.justNow': '刚刚',
-        'statistics.time.minutesAgo': '{n} 分钟前',
-        'statistics.time.hoursAgo': '{n} 小时前',
-        'statistics.time.yesterday': '昨天 {time}',
         'statistics.loadFailed': '统计数据加载失败',
         'statistics.trend.empty': '暂无趋势数据',
         'statistics.status.success': '成功',
@@ -34,18 +27,10 @@ OpsFlowI18n.register({
         'statistics.kpi.nodesHintPlaceholder': '节点健康',
         'statistics.card.buildTrend': '近 7 日构建趋势',
         'statistics.card.deployFunnel': '发布漏斗',
-        'statistics.card.running': '运行中',
-        'statistics.card.recentFailures': '最近失败'
+        'statistics.card.running': '运行中'
     },
     en: {
         'statistics.running.empty': 'No running jobs',
-        'statistics.failures.empty': 'No recent failures',
-        'statistics.failures.at': 'Failed at "{stage}": ',
-        'statistics.failures.atOnly': 'Failed at "{stage}"',
-        'statistics.time.justNow': 'Just now',
-        'statistics.time.minutesAgo': '{n} min ago',
-        'statistics.time.hoursAgo': '{n} h ago',
-        'statistics.time.yesterday': 'Yesterday {time}',
         'statistics.loadFailed': 'Failed to load statistics',
         'statistics.trend.empty': 'No trend data',
         'statistics.status.success': 'Success',
@@ -71,7 +56,6 @@ OpsFlowI18n.register({
         'statistics.kpi.nodesHintPlaceholder': 'Node health',
         'statistics.card.buildTrend': 'Build trend (last 7 days)',
         'statistics.card.deployFunnel': 'Release funnel',
-        'statistics.card.running': 'Running',
-        'statistics.card.recentFailures': 'Recent failures'
+        'statistics.card.running': 'Running'
     }
 });

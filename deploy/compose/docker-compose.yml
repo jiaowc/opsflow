@@ -43,7 +43,7 @@ services:
       start_period: 25s
 
   opsflow:
-    image: ${OPSFLOW_IMAGE:-ghcr.io/jiaowc/opsflow:1.2.1}
+    image: ${OPSFLOW_IMAGE:-ghcr.io/jiaowc/opsflow:1.2.2}
     container_name: opsflow
     restart: unless-stopped
     depends_on:

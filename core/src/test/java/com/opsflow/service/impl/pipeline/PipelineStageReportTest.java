@@ -90,4 +90,22 @@ class PipelineStageReportTest {
         assertNull(reportOf(toDto(stage("SKIPPED", "test", "{\"report.kind\":\"test\"}"))), "跳过的阶段不带结果");
         assertNull(reportOf(toDto(stage("SUCCESS", "test", "不是 JSON"))));
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void gateConditionsBecomeAList() {
+        String json = "{\"report.kind\":\"code_scan\",\"report.gate\":\"ERROR\","
+                + "\"report.gateConditions\":\"[{\\\"metric\\\":\\\"code_smells\\\",\\\"comparator\\\":\\\"GT\\\",\\\"threshold\\\":\\\"0\\\",\\\"actual\\\":\\\"517\\\"}]\"}";
+        Map<String, Object> report = PipelineStageReports.fromOutputJson(json);
+        List<Map<String, Object>> list = (List<Map<String, Object>>) report.get("gateConditions");
+        assertEquals(1, list.size());
+        assertEquals("code_smells", list.get(0).get("metric"));
+        assertEquals("517", list.get(0).get("actual"));
+    }
+
+    @Test
+    void brokenGateConditionsBecomeEmptyList() {
+        Map<String, Object> report = PipelineStageReports.fromOutputJson("{\"report.kind\":\"code_scan\",\"report.gateConditions\":\"not json\"}");
+        assertEquals(java.util.Collections.emptyList(), report.get("gateConditions"));
+    }
 }

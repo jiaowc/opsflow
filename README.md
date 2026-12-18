@@ -51,12 +51,12 @@ OpsFlow 采用 Open Core 模式：社区版提供完整可用的 CI/CD 核心，
 
 | 系列 | 首个版本 | 最新版本 | 状态 |
 | --- | --- | --- | --- |
-| 1.2 | 1.2.0（2026-12-17） | 1.2.1（2026-12-18） | 维护中（当前版本） |
+| 1.2 | 1.2.0（2026-12-17） | 1.2.2（2026-12-18） | 维护中（当前版本） |
 | 1.1 | 1.1.0（2026-12-17） | 1.1.0 | 不再维护，请升级到 1.2 |
 | 1.0 | 1.0.0（2026-12-15） | 1.0.0 | 不再维护，请升级到 1.2 |
 
 - 只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0）；只维护最新版本，旧版本发现的问题在新版本里修复，请升级到最新版本。
-- 镜像标签：`1.2` 跟随 1.2 系列的最新修复版，`1.2.1` 固定不变，`latest` 是最新版本。正式环境用 `1.2` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
+- 镜像标签：`1.2` 跟随 1.2 系列的最新修复版，`1.2.2` 固定不变，`latest` 是最新版本。正式环境用 `1.2` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
 - 各版本的变化见 [Releases](https://github.com/jiaowc/opsflow/releases) 和 [升级说明](docs/UPGRADE.md)；最新代码在 `main` 分支，各版本用 tag `vX.Y.Z` 标记。
 
 ## 技术栈
@@ -115,7 +115,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 -v opsflow-allinone-data:/dat
 jar 包和 docker 单服务只改 `config/application.yml` 里的数据库连接，然后用脚本启停：
 
 ```bash
-tar xzf opsflow-1.2.1.tar.gz && cd opsflow-1.2.1
+tar xzf opsflow-1.2.2.tar.gz && cd opsflow-1.2.2
 vi config/application.yml && chmod 600 config/application.yml   # 改库地址、账号、密码
 ./opsflow.sh start                     # 另有 stop / restart / status；会自动建好 data/、logs/
 ```
@@ -123,7 +123,7 @@ vi config/application.yml && chmod 600 config/application.yml   # 改库地址�
 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.2.1.tar.gz && cd opsflow-compose-1.2.1
+tar xzf opsflow-compose-1.2.2.tar.gz && cd opsflow-compose-1.2.2
 cp env.example .env && vi .env           # 改两个数据库密码
 docker compose up -d
 ```
