@@ -173,6 +173,20 @@ registerComponentType({
   - `fn` 必须是合法的函数名，否则不显示该按钮；弹窗等界面由扩展自己实现。
   - 只放这一类型常用的操作；危险操作不要放这里。
 - 登记的类型不是镜像仓库类组件，不支持「默认镜像仓库」。
+
+### 前端扩展点：站内信类型（`registerInboxMessageType`）
+
+社区版「我的消息」页只认流水线（`pipeline`）、系统（`system`）两种消息类型。扩展发了别的类型的站内信时，在扩展脚本里登记，类型筛选和列表的类型列才会显示它的名称：
+
+```js
+if (typeof registerInboxMessageType === 'function') {
+    registerInboxMessageType('approval', 'inbox.type.approval'); // msgType 值、名称的文案 key（放在扩展自己的 messages.json）
+}
+```
+
+- 类型筛选末尾追加一项，文案随界面语言切换；同一类型重复登记只保留一项，内置类型忽略。
+- 没登记的类型，列表里按原值显示。
+- 企业版的审批扩展（`ext/deploy/approval.js`）用它登记 `approval`。
 - 只管前端的下拉、列表和提示。「测试连接」由后端的 `ComponentTypeProvider` 实现。
 - 没有扩展登记时，下拉、认证字段和列表行操作都和现在完全一样。扩展停用后，已保存的这类组件在编辑时保留原值，标为未知类型。
 

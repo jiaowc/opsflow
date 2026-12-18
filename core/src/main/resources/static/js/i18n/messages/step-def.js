@@ -126,6 +126,7 @@ OpsFlowI18n.register({
         'stepdef.override.keepDefault': '不覆盖（用步骤默认）',
         'stepdef.override.keepEmpty': '留空不覆盖',
         'stepdef.msg.fieldRequired': '请填写 {field}',
+        'stepdef.msg.fieldSelectRequired': '请选择 {field}',
         'stepdef.override.keepDefaultSet': '不覆盖则用步骤默认（当前默认已配置）',
         // dashboard.html 静态文案
         'stepdef.table.timeout': '超时(秒)'
@@ -256,6 +257,7 @@ OpsFlowI18n.register({
         'stepdef.override.keepDefault': 'No override (use the step default)',
         'stepdef.override.keepEmpty': 'Leave empty for no override',
         'stepdef.msg.fieldRequired': 'Please fill in {field}',
+        'stepdef.msg.fieldSelectRequired': 'Please select {field}',
         'stepdef.override.keepDefaultSet': 'Leave empty to use the step default (a default is configured)',
         // dashboard.html 静态文案
         'stepdef.table.timeout': 'Timeout (s)'

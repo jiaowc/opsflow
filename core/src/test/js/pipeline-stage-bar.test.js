@@ -3,7 +3,7 @@
  * 界面改版第 ② 批：构建历史的阶段条。
  * - 每段等宽、平分整行（含未执行 / 跳过的虚线段，运行中的段也一样），阶段数相同的两次构建第 N 段上下对齐；
  *   （第 ② 批原为按耗时比例分配宽度，用户反馈不整齐、短段文字被截断，改为等宽；最慢阶段由摘要行表达）
- * - 未执行 / 跳过的阶段是虚线框；
+ * - 未执行 / 跳过的阶段是虚线框（跳过的段另显示「已跳过」，见 pipeline-stage-skipped.test.js）；
  * - 颜色只表达状态（取设计变量），失败段实心红；段内放得下显示「名称 · 耗时」，放不下只留颜色，悬停 title 完整；
  * - 阶段条下一行摘要：总耗时、最慢阶段（占比）；失败的构建再加一行失败原因，点击打开该阶段日志；
  * - errorMessage 按文本显示，不执行。
@@ -63,8 +63,9 @@ suite('构建历史：阶段条', '/__test__/core/pipeline-stage-log.html', ({ t
         })()`);
         const ws = r.segs.map(s => s.w);
         assert.ok(Math.max(...ws) - Math.min(...ws) <= 1, '含未执行段在内各段等宽：' + JSON.stringify(ws));
+        assert.ok(/\bis-pending\b/.test(r.segs[3].cls), '未执行用 is-pending：' + r.segs[3].cls);
+        assert.ok(/\bis-skipped\b/.test(r.segs[4].cls), '跳过用 is-skipped（见 pipeline-stage-skipped）：' + r.segs[4].cls);
         for (const s of [r.segs[3], r.segs[4]]) {
-            assert.ok(/\bis-pending\b/.test(s.cls), '未执行 / 跳过用 is-pending：' + s.cls);
             assert.strictEqual(s.border, 'dashed');
         }
         assert.ok(Math.abs(r.used - r.barW) <= 1, '各段平分整行：' + r.used + ' / ' + r.barW);

@@ -93,7 +93,7 @@ spring:
 部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。
 
 ```bash
-tar xzf opsflow-1.2.0.tar.gz && cd opsflow-1.2.0
+tar xzf opsflow-1.2.1.tar.gz && cd opsflow-1.2.1
 vi config/application.yml     # 改数据库连接，见上一节
 chmod 600 config/application.yml
 ./opsflow.sh start
@@ -122,7 +122,7 @@ chmod 600 config/application.yml
 只跑程序容器，连接已有的 MySQL。部署目录里是启停脚本 `opsflow-docker.sh` 和配置 `config/application.yml`（和 jar 包是同一份配置）。
 
 ```bash
-tar xzf opsflow-docker-1.2.0.tar.gz && cd opsflow-docker-1.2.0
+tar xzf opsflow-docker-1.2.1.tar.gz && cd opsflow-docker-1.2.1
 vi config/application.yml     # 改数据库连接
 chmod 600 config/application.yml
 ./opsflow-docker.sh start
@@ -148,11 +148,11 @@ chmod 600 config/application.yml
 
 ```bash
 # 能联网的机器（版本号和部署包一致）
-docker pull ghcr.io/jiaowc/opsflow:1.2.0
-docker save -o opsflow-1.2.0.tar ghcr.io/jiaowc/opsflow:1.2.0
+docker pull ghcr.io/jiaowc/opsflow:1.2.1
+docker save -o opsflow-1.2.1.tar ghcr.io/jiaowc/opsflow:1.2.1
 
 # 服务器：解压部署包、改好配置后
-mkdir -p images && cp /path/to/opsflow-1.2.0.tar images/
+mkdir -p images && cp /path/to/opsflow-1.2.1.tar images/
 ./opsflow-docker.sh install
 ```
 
@@ -167,7 +167,7 @@ mkdir -p images && cp /path/to/opsflow-1.2.0.tar images/
 一条命令拉起 **MySQL + OpsFlow** 两个容器，适合单机部署。需要 Docker Engine 20+（或 Docker Desktop）带 Compose V2，建议可用内存 ≥ 2GB。
 
 ```bash
-tar xzf opsflow-compose-1.2.0.tar.gz && cd opsflow-compose-1.2.0
+tar xzf opsflow-compose-1.2.1.tar.gz && cd opsflow-compose-1.2.1
 cp env.example .env && chmod 600 .env
 vi .env                       # 改两个数据库密码，必须在第一次启动前改
 docker compose up -d
@@ -267,7 +267,7 @@ docker exec -it opsflow-allinone mysql opsflow
 
 ## Kubernetes（Helm）
 
-chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.2.0`。
+chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.2.1`。
 
 ### 限制与要求
 

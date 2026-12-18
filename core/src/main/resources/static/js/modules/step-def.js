@@ -195,6 +195,9 @@ const STEP_PRESETS = {
     }
 };
 
+/** 下拉类字段：必填却没选时提示「请选择」，其余字段提示「请填写」 */
+const STEP_SELECT_FIELD_TYPES = ['component-select', 'select', 'template-select'];
+
 /** 只能放在某些阶段的步骤类型；后端保存时也会拒绝 */
 const STEP_TYPE_PHASES = {
     code_scan: { phases: ['ci'], messageKey: 'stepdef.msg.codeScanCiOnly' }
@@ -291,6 +294,23 @@ function updateStepDefPhaseWarning(form) {
     const text = stepPhaseViolation(form.querySelector('[name="stepType"]')?.value, stepFormPhase(form));
     warning.textContent = text;
     warning.hidden = !text;
+}
+
+/**
+ * 按 STEP_TYPE_PHASES 限制阶段下拉：只能放某些阶段的类型，其余阶段选项设为不可选，当前值不允许时改成第一个允许的阶段；
+ * 没有限制的类型恢复全部可选。改了阶段时同步刷新示例按钮和提示。
+ */
+function applyStepTypePhaseRule(form) {
+    const phaseSelect = form && form.querySelector('[name="phase"]');
+    if (!phaseSelect) return;
+    const rule = STEP_TYPE_PHASES[form.querySelector('[name="stepType"]')?.value];
+    Array.from(phaseSelect.options).forEach(opt => {
+        opt.disabled = !!rule && !rule.phases.includes(opt.value);
+    });
+    if (rule && !rule.phases.includes(phaseSelect.value)) {
+        phaseSelect.value = rule.phases[0];
+        onStepDefPhaseChange(phaseSelect);
+    }
 }
 
 function renderStepPhaseWarning() {
@@ -751,6 +771,7 @@ async function onStepDefTypeChange(selectEl) {
     if (phaseSelect && stepType) {
         phaseSelect.value = inferPhase(stepType);
     }
+    applyStepTypePhaseRule(form);
     applyStepDefaultTimeout(form, stepType);
     updateStepDefPhaseWarning(form);
     container.innerHTML = ('<div style="color:var(--text-3);font-size:13px;">' + t('stepdef.content.loading') + '</div>');
@@ -793,7 +814,8 @@ function collectStepDefFormData(form) {
             val = field.type === 'checkbox' ? (input.checked ? 'true' : 'false') : (input.value || '').trim();
         }
         if (field.required && !val) {
-            notify(t('stepdef.msg.fieldRequired', { field: field.label }));
+            notify(t(STEP_SELECT_FIELD_TYPES.includes(field.type) ? 'stepdef.msg.fieldSelectRequired' : 'stepdef.msg.fieldRequired',
+                { field: field.label }));
             return null;
         }
         if (val) contentConfig[field.key] = val;
@@ -968,6 +990,7 @@ async function editStepDef(id) {
             }
         }, { size: 'ml' });
         wireStepTemplateVarChecks(document.getElementById('editStepDefForm'));
+        applyStepTypePhaseRule(document.getElementById('editStepDefForm'));
         updateStepDefPhaseWarning(document.getElementById('editStepDefForm'));
     } catch (e) {
         notify((t('common.loadFailed') + ': ') + e.message);

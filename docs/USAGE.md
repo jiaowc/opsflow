@@ -26,7 +26,7 @@
 按 [部署文档](deployment/DEPLOYMENT.md) 选一种方式部署（jar 包、docker 单服务或 docker-compose 一体），例如 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.2.0.tar.gz && cd opsflow-compose-1.2.0
+tar xzf opsflow-compose-1.2.1.tar.gz && cd opsflow-compose-1.2.1
 cp env.example .env && vi .env      # 改两个数据库密码
 docker compose up -d
 ```
