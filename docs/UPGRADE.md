@@ -2,6 +2,15 @@
 
 升级步骤见 [部署文档「升级」](deployment/DEPLOYMENT.md#升级)：备份数据库和 `./data` → 换新版本 → 启动时自动迁移。本文只列**行为和接口的变化**。
 
+## 1.3.0（2026-12-18）
+
+- **社区版 Release 新增离线安装包**（只加发布产物，不改程序、接口、配置和数据库）：每个版本的 Release 多 4 个包（各带 `.sha256`），镜像打在包里，内网服务器不用访问镜像仓库：
+  - `opsflow-offline-<版本>-linux-<amd64|arm64>.tar.gz`：Docker Compose 单机，自带 MySQL 镜像，`install.sh` 安装到 `/opt/opsflow`，`upgrade.sh` 升级（先自动备份）、`rollback.sh` 回退。
+  - `opsflow-offline-docker-<版本>-linux-<amd64|arm64>.tar.gz`：docker 单服务，连自己的 MySQL，`opsflow-docker.sh install` 导入镜像并启动。
+  - 包里的程序镜像就是 `ghcr.io/jiaowc/opsflow:<版本>`，标签不变。用法见 [部署文档「离线安装包」](deployment/DEPLOYMENT.md#离线安装包内网)。
+  - 离线包的 Compose 单机和原来的 `opsflow-compose-<版本>.tar.gz` 是两套安装方式（目录、版本变量、数据库卷都不同），升级步骤不通用；已用 `opsflow-compose` 部署的继续用它升级即可，不需要改。
+  - 打包脚本和安装模板从企业版移到公开仓库（`scripts/release/package-offline.sh`、`deploy/offline/`），企业版离线包的内容和命令行不变。
+
 ## 1.2.2（2026-12-18）
 
 - **工作台去掉「最近失败」卡片**（社区版、企业版，只改前端）：第三排只剩「运行中」，占满整行；失败的构建可以点「今日失败」指标卡到流水线页查看。接口 `GET /api/statistics/overview` 照常返回 `recentFailures`（企业版照常往里追加失败的上线任务），扩展点 `StatisticsContributor` 不变。删除文案键 `statistics.card.recentFailures`、`statistics.failures.*`、`statistics.time.*` 和样式 `.overview-failure-*`。回退：换回旧版本即可。
