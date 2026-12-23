@@ -1,0 +1,76 @@
+# OpsFlow __EDITION__（离线安装包）：MySQL + __EDITION__应用
+#
+# 由 install.sh 复制到安装目录（默认 /opt/__NAME__），配合同目录的 .env 使用。
+# 常用命令（在安装目录下执行）：
+#   docker compose ps                 查看状态
+#   docker compose logs -f opsflow    查看应用日志
+#   docker compose restart opsflow    重启应用{{L:（换 License 文件后执行）}}
+# 详细说明见安装手册 INSTALL.md。
+
+name: __NAME__
+
+services:
+  mysql:
+    image: ${MYSQL_IMAGE:?请在 .env 里设置 MYSQL_IMAGE}
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      # 8.0 建的老数据卷里账号是 mysql_native_password，8.4 默认不加载这个插件，打开它老账号才能登录；
+      # 新装的账号用默认的 caching_sha2_password，不受影响。转换老账号的命令见部署文档
+      - --mysql-native-password=ON
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 里设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: opsflow
+      MYSQL_USER: opsflow
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 里设置 MYSQL_PASSWORD}
+    # 数据库只给__EDITION__应用用，默认不对外开放端口
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 口令从容器环境变量读取，不写进命令行
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  opsflow:
+    image: __APP_REPO__:${OPSFLOW_VERSION:?请在 .env 里设置 OPSFLOW_VERSION}
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${OPSFLOW_BIND:-0.0.0.0}:${OPSFLOW_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx1g}
+      DB_URL: jdbc:mysql://mysql:3306/opsflow?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai
+      DB_USERNAME: opsflow
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      OPSFLOW_WEBHOOK_SECRET: ${OPSFLOW_WEBHOOK_SECRET:-}
+      # 流水线模版没选构建 / 部署节点时是否在平台本机执行；默认 false，步骤直接失败并提示去模版里选节点
+      OPSFLOW_PIPELINE_ALLOW_LOCAL_EXECUTION: ${OPSFLOW_PIPELINE_ALLOW_LOCAL_EXECUTION:-false}
+      # 凭据加密主密钥（Base64 的 32 字节），由 install.sh 生成；丢失后已保存的凭据无法解密，务必备份 .env
+      OPSFLOW_SECRET_KEY: ${OPSFLOW_SECRET_KEY:?请在 .env 里设置 OPSFLOW_SECRET_KEY}
+# @license-start
+      OPSFLOW_LICENSE_FILE: /app/license/license.lic
+# @license-end
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+# @license-start
+      # 挂目录而不是单个文件：文件不存在时 Docker 会把它建成目录
+      - ./license:/app/license:ro
+# @license-end
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+volumes:
+  mysql-data:

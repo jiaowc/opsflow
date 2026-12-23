@@ -1,0 +1,21 @@
+{
+  "_说明": "check-i18n.js 第 5 项「文案规范」的规则，只检查中文文案（zh）的值。message 是报错时的提示；allow 列出允许例外的 key（写明原因）。术语见 docs 里的约定：流水线任务、凭据、模版、企业版。",
+  "rules": [
+    { "id": "edition-commercial", "pattern": "商业版", "message": "版本名只用「社区版」「企业版」，不写「商业版」" },
+    { "id": "edition-pro", "pattern": "专业版|\\bPro\\b", "message": "版本名只用「社区版」「企业版」，不写「专业版」「Pro」" },
+    { "id": "term-keychain", "pattern": "钥匙|凭证", "message": "统一叫「凭据」，不写「钥匙串」「钥匙」「凭证」" },
+    { "id": "term-template", "pattern": "模板", "message": "统一写「模版」" },
+    { "id": "term-pipeline-template", "pattern": "Pipeline ?模", "message": "中文写「流水线模版」，不写「Pipeline 模版」" },
+    { "id": "term-job", "pattern": "\\bJobs?\\b", "message": "中文写「流水线任务」，不写「Job」" },
+    { "id": "half-width-colon", "pattern": "[\\u4e00-\\u9fff）」]:", "message": "中文后面用全角冒号「：」" },
+    { "id": "cjk-latin-space", "pattern": "[\\u4e00-\\u9fff][A-Za-z]|[A-Za-z][\\u4e00-\\u9fff]", "message": "中文和英文之间加一个半角空格" }
+  ],
+  "allow": {
+    "deploy.form.modulesHint": ["half-width-colon"],
+    "integration.dingtalk.appKeyHint": ["term-keychain"]
+  },
+  "_allow说明": {
+    "deploy.form.modulesHint": "「服务:版本」是镜像地址的写法，冒号是地址的一部分",
+    "integration.dingtalk.appKeyHint": "「凭证与基础信息」是钉钉开放平台的菜单原名"
+  }
+}

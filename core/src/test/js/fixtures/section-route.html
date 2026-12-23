@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>section-route fixture</title>
+<script>
+    // 测试桩：/ext/ 下的扩展文件照常取；/api/ui/extensions 返回用例设置的 window.__uiManifest；
+    // window.__apiStub 里登记的接口返回对应 JSON；其余请求一直挂起（core.js 初始化停在 checkAuth）。每个用例从中文开始
+    (() => {
+        const realFetch = window.fetch.bind(window);
+        const json = body => Promise.resolve(new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } }));
+        window.fetch = (url, opts) => {
+            const u = String(url);
+            if (u.startsWith('/ext/')) return realFetch(url, opts);
+            if (u === '/api/ui/extensions' && window.__uiManifest) return json(window.__uiManifest);
+            if (window.__apiStub && Object.prototype.hasOwnProperty.call(window.__apiStub, u)) return json(window.__apiStub[u]);
+            return new Promise(() => {});
+        };
+    })();
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取菜单、路由、站内信和几个页面用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/step-def.js"></script>
+<script src="/js/i18n/messages/template.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/i18n/messages/system.js"></script>
+<script src="/js/routes.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/ui-extensions.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/system.js"></script>
+<script src="/js/modules/inbox.js"></script>
+<script>
+    // 已登录、拥有全部权限（currentUser 是 core.js 的脚本作用域变量）
+    currentUser = { authenticated: true, username: 'admin', permissions: ['*'] };
+</script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-page">
+<script>
+    // 页面结构取自真实的 dashboard.html（去掉脚本），菜单和区块与线上一致
+    (() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/dashboard.html', false);
+        xhr.send();
+        const doc = new DOMParser().parseFromString(xhr.responseText, 'text/html');
+        doc.body.querySelectorAll('script').forEach(s => s.remove());
+        document.write(doc.body.innerHTML);
+    })();
+</script>
+</body>
+</html>

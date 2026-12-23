@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>layout fixture</title>
+<script>
+    // 测试桩：所有请求一直挂起（core.js 初始化停在 checkAuth）；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取弹窗、工作视图、流水线配置、节点、工作台用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/i18n/messages/nodes.js"></script>
+<script src="/js/i18n/messages/system.js"></script>
+<script src="/js/i18n/messages/statistics.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/system.js"></script>
+<script src="/js/modules/nodes.js"></script>
+<script src="/js/modules/statistics.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 1440 宽桌面下内容区的宽度：1440 - 侧栏 230 - 左右内边距 56 -->
+<div id="content" style="width:1154px;">
+    <!-- 照抄 dashboard.html 节点管理的表格 -->
+    <div class="table-container" id="nodesTable">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th data-i18n="nodes.form.name">节点名称</th>
+                    <th data-i18n="nodes.form.type">节点类型</th>
+                    <th data-i18n="nodes.form.labels">标签</th>
+                    <th data-i18n="nodes.table.sshAddress">SSH地址</th>
+                    <th class="col-truncate" data-i18n="nodes.form.workDir">远程工作目录</th>
+                    <th data-i18n="nodes.form.authType">认证方式</th>
+                    <th data-i18n="common.status">状态</th>
+                    <th class="col-actions" data-i18n="common.actions">操作</th>
+                </tr>
+            </thead>
+            <tbody id="nodeList"></tbody>
+        </table>
+    </div>
+    <!-- 照抄上线任务页的搜索框写法 -->
+    <div class="task-toolbar">
+        <label class="task-filter toolbar-search">
+            <span>搜索</span>
+            <input type="text" id="searchA">
+        </label>
+        <div class="toolbar-search" style="display:inline-flex;align-items:center;gap:8px;">
+            <label class="task-filter"><span>搜索</span><input type="text" id="searchB"></label>
+        </div>
+    </div>
+    <div class="overview-views" id="overviewViews" style="display:none;"></div>
+    <div id="box" style="width:300px;"></div>
+</div>
+<div class="sidebar" style="position:static;">
+    <span class="source-notice sidebar-source-notice" id="appSourceNotice">OpsFlow 社区版 v1.0.0 · AGPLv3 · <a href="#">源码</a></span>
+</div>
+<div id="modalContainer"></div>
+</body>
+</html>

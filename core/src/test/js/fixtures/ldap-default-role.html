@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>ldap default role fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起，页面留在原地；用例里再换成按地址返回假数据的 fetch
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取 LDAP 页用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/ldap.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/ldap.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 与 dashboard.html 的 LDAP 表单一致，只保留 ldap.js 用到的字段 -->
+<form id="ldapConfigForm">
+    <input type="checkbox" name="enabled" checked>
+    <input type="text" name="url" value="ldap://ldap.example.com:389">
+    <input type="text" name="bindDn">
+    <input type="password" name="bindPassword">
+    <input type="checkbox" name="clearBindPassword">
+    <input type="text" name="baseDn">
+    <input type="text" name="userFilter">
+    <input type="text" name="usernameAttribute">
+    <input type="text" name="nameAttribute">
+    <input type="text" name="emailAttribute">
+    <input type="checkbox" name="startTls">
+    <input type="checkbox" name="skipCertVerify">
+    <div class="form-item">
+        <select name="defaultRole" id="ldapDefaultRole"><option value="">不分配角色</option></select>
+    </div>
+    <input type="number" name="connectTimeoutMs">
+    <input type="number" name="readTimeoutMs">
+</form>
+<input type="text" id="ldapTestUsername">
+<input type="password" id="ldapTestPassword">
+<div id="ldapResult"></div>
+<div id="modalContainer"></div>
+</body>
+</html>

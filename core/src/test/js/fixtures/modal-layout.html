@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>modal layout fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起，页面留在原地；用例里再换成按地址返回假数据的 fetch；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取流水线任务、服务、节点、用户弹窗用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/projects.js"></script>
+<script src="/js/i18n/messages/services.js"></script>
+<script src="/js/i18n/messages/nodes.js"></script>
+<script src="/js/i18n/messages/users.js"></script>
+<script src="/js/i18n/messages/pipeline.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/pipeline.js"></script>
+<script src="/js/modules/services.js"></script>
+<script src="/js/modules/projects.js"></script>
+<script src="/js/modules/nodes.js"></script>
+<script src="/js/modules/users.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="modalContainer"></div>
+</body>
+</html>

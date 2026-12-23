@@ -1,0 +1,37 @@
+# Ingress + TLS + 外部库自定义连接串 + 通用扩展点
+secretKey:
+  existingSecret: opsflow-secret-key
+database:
+  external:
+    url: "jdbc:mysql://mysql.db:3306/opsflow?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=UTC&sslMode=REQUIRED"
+    existingSecret: opsflow-db
+persistence:
+  existingClaim: opsflow-data-old
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 4m
+  hosts:
+    - host: opsflow.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: opsflow-tls
+      hosts:
+        - opsflow.example.com
+extraEnv:
+  - name: JAVA_TOOL_OPTIONS
+    value: "-Djava.net.preferIPv4Stack=true"
+extraVolumes:
+  - name: ca
+    configMap:
+      name: corp-ca
+      optional: true
+extraVolumeMounts:
+  - name: ca
+    mountPath: /app/ca
+    readOnly: true
+podAnnotations:
+  example.com/owner: ops

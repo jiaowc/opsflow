@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>inbox-page fixture</title>
+<script>
+    // 测试桩：请求交给 window.__inboxApi(url, opts)（用例设置），没设置时一直挂起；每个用例从中文开始
+    (() => {
+        window.fetch = (url, opts) => (typeof window.__inboxApi === 'function'
+            ? window.__inboxApi(String(url), opts || {})
+            : new Promise(() => {}));
+    })();
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取「我的消息」页和铃铛用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/inbox.js"></script>
+<script src="/js/routes.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/inbox.js"></script>
+<script src="/js/modules/inbox-page.js"></script>
+<script>
+    currentUser = { authenticated: true, username: 'admin', permissions: ['*'] };
+</script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dashboard-page">
+<script>
+    // 页面结构取自真实的 dashboard.html（去掉脚本）
+    (() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/dashboard.html', false);
+        xhr.send();
+        const doc = new DOMParser().parseFromString(xhr.responseText, 'text/html');
+        doc.body.querySelectorAll('script').forEach(s => s.remove());
+        document.write(doc.body.innerHTML);
+    })();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# 外部 MySQL（生产用法）
+secretKey:
+  existingSecret: opsflow-secret-key
+webhookSecret:
+  existingSecret: opsflow-webhook
+database:
+  external:
+    host: mysql.db.svc.cluster.local
+    existingSecret: opsflow-db
+allowedOrigins: https://opsflow.example.com
+workspace:
+  persistence:
+    enabled: true
+# 和 chart 固定键同名的用户配置：渲染结果不能出现重复键（重复的被去掉）
+podLabels:
+  app.kubernetes.io/component: custom
+  team: ops
+persistence:
+  annotations:
+    helm.sh/resource-policy: keep
+    backup.example.com/enabled: "true"

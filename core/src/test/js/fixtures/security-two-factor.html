@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>security two-factor fixture</title>
+<script>
+    // 测试桩：初始化时 core.js 请求 /api/auth/user，一直挂起；用例里再换成按地址返回假数据的 fetch
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取安全设置页和两步验证弹窗用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/i18n/messages/security.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/modules/security.js"></script>
+<script src="/js/modules/two-factor.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<button type="button" id="twoFactorMenuItem" style="display:none;">两步验证</button>
+<div id="panelHost"></div>
+<div id="modalContainer"></div>
+<script>
+    // 页签内容直接取真实的 dashboard.html，不照抄一份
+    (() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', '/dashboard.html', false);
+        xhr.send();
+        const doc = new DOMParser().parseFromString(xhr.responseText, 'text/html');
+        document.getElementById('panelHost').appendChild(document.importNode(doc.getElementById('two-factor-config'), true));
+    })();
+</script>
+</body>
+</html>

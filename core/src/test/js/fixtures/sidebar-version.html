@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>sidebar version fixture</title>
+<script>
+    // 测试桩：初始化时的请求（含 core.js 启动时的 loadAppVersion、checkAuth）一直挂起；用例里再换成按需应答的 fetch；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取侧栏版本区用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/source-notice.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/dashboard.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<!-- 照抄 dashboard.html 侧栏底部的版本区 -->
+<div class="sidebar" style="position:static;">
+    <div class="sidebar-footer" id="appVersionFooter" title="">
+        <span class="sidebar-version" id="appVersionText">OpsFlow</span>
+        <span class="source-notice sidebar-source-notice" id="appSourceNotice" hidden></span>
+    </div>
+</div>
+<div id="modalContainer"></div>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.opsflow.dao.mapper.BuildJobMapper">
+
+    <!--
+      任务组规则（与 PipelineRunServiceImpl#buildTaskGroupKey 一致）：
+      - 上线 CD：deploy_task_id IS NOT NULL → 按 service_id + env_id + pipeline_template_id
+      - 手动：按 task_name + service_id + env_id + pipeline_template_id
+    -->
+    <sql id="pipelineJobGroupBy">
+        CASE WHEN bj.deploy_task_id IS NOT NULL THEN 1 ELSE 0 END,
+        CASE WHEN bj.deploy_task_id IS NOT NULL THEN '' ELSE IFNULL(TRIM(bj.task_name), '') END,
+        bj.service_id,
+        bj.env_id,
+        bj.pipeline_template_id
+    </sql>
+
+    <sql id="pipelineJobEnvFilter">
+        <if test="envId != null">
+            AND bj.env_id = #{envId}
+        </if>
+        <if test="envId == null and envIds != null and envIds.size() &gt; 0">
+            AND bj.env_id IN
+            <foreach collection="envIds" item="id" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+        </if>
+        <if test="serviceIds != null">
+            AND bj.service_id IN
+            <foreach collection="serviceIds" item="sid" open="(" separator="," close=")">
+                #{sid}
+            </foreach>
+        </if>
+    </sql>
+
+    <!--
+      关键字在分组之后判断：组内任一次构建匹配就列出这个任务，「最新构建」和锚点仍按整组取。
+      放在 WHERE 里会先过滤行，MAX/MIN(id) 只在匹配的构建里取（按旧分支、构建号、创建人搜索时行内状态和推送开关都不对）。
+    -->
+    <sql id="pipelineJobKeywordHaving">
+        <if test="keyword != null and keyword != ''">
+            HAVING MAX(CASE WHEN (
+                bj.task_name LIKE CONCAT('%', #{keyword}, '%')
+                OR bj.branch LIKE CONCAT('%', #{keyword}, '%')
+                OR bj.job_number LIKE CONCAT('%', #{keyword}, '%')
+                OR s.name LIKE CONCAT('%', #{keyword}, '%')
+                OR s.code LIKE CONCAT('%', #{keyword}, '%')
+                OR s.git_repo LIKE CONCAT('%', #{keyword}, '%')
+                OR e.name LIKE CONCAT('%', #{keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{keyword}, '%')
+            ) THEN 1 ELSE 0 END) = 1
+        </if>
+    </sql>
+
+    <sql id="pipelineJobListFrom">
+        FROM build_job bj
+        LEFT JOIN service s ON s.id = bj.service_id
+        LEFT JOIN env e ON e.id = bj.env_id
+        LEFT JOIN `user` u ON u.id = bj.creator_id
+    </sql>
+
+    <select id="countPipelineJobGroups" resultType="long">
+        SELECT COUNT(1) FROM (
+            SELECT 1
+            <include refid="pipelineJobListFrom"/>
+            <where>
+                <include refid="pipelineJobEnvFilter"/>
+            </where>
+            GROUP BY
+            <include refid="pipelineJobGroupBy"/>
+            <include refid="pipelineJobKeywordHaving"/>
+        ) t
+    </select>
+
+    <!--
+      列表顺序：用户拖动排过的任务按他自己的 sort_order；没排过的（含之后新建的）排在最上面，按任务创建时间倒序。
+      运行、重跑、回滚只新增组内构建，不改变任务的位置。userId 为空时全部按创建时间倒序。
+    -->
+    <sql id="pipelineJobOrderedGroups">
+        FROM (
+            SELECT MAX(bj.id) AS max_id, MIN(bj.id) AS min_id, MIN(bj.create_time) AS first_time
+            <include refid="pipelineJobListFrom"/>
+            <where>
+                <include refid="pipelineJobEnvFilter"/>
+            </where>
+            GROUP BY
+            <include refid="pipelineJobGroupBy"/>
+            <include refid="pipelineJobKeywordHaving"/>
+        ) g
+        LEFT JOIN pipeline_task_order o ON o.user_id = #{userId} AND o.anchor_job_id = g.min_id
+        ORDER BY (o.sort_order IS NULL) DESC, o.sort_order ASC, g.first_time DESC, g.min_id DESC
+    </sql>
+
+    <select id="selectPipelineJobGroupPage" resultType="com.opsflow.dao.model.BuildJobGroupPageRow">
+        SELECT g.max_id AS latestId, g.min_id AS anchorId
+        <include refid="pipelineJobOrderedGroups"/>
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 用户能看到的全部任务锚点，按列表顺序（拖动排序时固定整份顺序用） -->
+    <select id="selectPipelineTaskAnchorsOrdered" resultType="java.lang.Long">
+        SELECT g.min_id
+        <include refid="pipelineJobOrderedGroups"/>
+    </select>
+</mapper>

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.1</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.opsflow</groupId>
+    <artifactId>opsflow</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+    <name>OpsFlow</name>
+    <description>DevOps构建发布平台</description>
+
+    <!-- core（artifactId opsflow-core）：全部社区版代码、静态资源、Flyway 迁移；app（opsflow-app）：可执行包 opsflow.jar（社区版）。 -->
+    <modules>
+        <module>core</module>
+        <module>app</module>
+    </modules>
+
+
+    <properties>
+        <!-- 版本号：必须与根目录 VERSION 一致；
+             子模块 parent 版本写 ${revision}，安装 / 打包时由 flatten-maven-plugin 替换成实际版本 -->
+        <revision>1.0.0</revision>
+        <java.version>17</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
+        <kubernetes-client.version>18.0.0</kubernetes-client.version>
+        <!-- OIDC 登录用的 Nimbus OAuth 2.0 / OpenID Connect SDK（Apache-2.0，稳定版） -->
+        <oauth2-oidc-sdk.version>11.39.1</oauth2-oidc-sdk.version>
+        <!-- 固定 MySQL 驱动版本，覆盖 Spring Boot 管理的版本：
+             Spring Boot 4.2.1 管理的是 mysql-connector-j 26.10.0，26.x 官方只写支持 MySQL 8.4 及以上；
+             我们仍支持外部 MySQL 8.0，所以固定在官方写明支持 8.0 及以上的 9.7.0（26.x 之前最后一个 GA）。
+             以后正式不再支持外部 MySQL 8.0 时，删掉这一行，改用 Spring Boot 管理的 26.x。 -->
+        <mysql.version>9.7.0</mysql.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.opsflow</groupId>
+                <artifactId>opsflow-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.opsflow</groupId>
+                <artifactId>opsflow-core</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <!-- 构建环境约束：在 validate 阶段就失败并给出明确提示，
+                 限定 JDK 17~21：低于 17 不满足 java.version；项目按 JDK 17 构建和发布，JDK 22 及以上（如 Homebrew 的 JDK 26）没有验证过 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-build-env</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[17,22)</version>
+                                    <message>OpsFlow 需要用 JDK 17 构建（允许范围 [17,22)），当前 Maven 使用的 JDK 位于 ${java.home}。JDK 22 及以上没有验证过。请指定 JAVA_HOME 后重试，例如 macOS（Homebrew openjdk@17）：JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home mvn clean package（详见 README「编译打包」）</message>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.6.3,)</version>
+                                </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- CI friendly 版本：把安装到本地仓库 / 发布的 pom 里的 ${revision} 替换成实际版本，
+                 否则单独构建依赖 opsflow-core 的模块时解析不到父 pom -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>1.7.3</version>
+                <configuration>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                    <updatePomFile>true</updatePomFile>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

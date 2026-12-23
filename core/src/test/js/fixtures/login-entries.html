@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>login entries fixture</title>
+<link rel="stylesheet" href="/css/style.css">
+<script>
+    // 测试桩：/api/auth/login-entries 按地址栏 entries 参数返回（oidc=一个 OIDC 入口加一个企业版入口，
+    // bad=含站外地址，none=空列表，error=500）；/api/ui/login-extensions 返回 404；其余请求一直挂起
+    (function () {
+        const kind = new URLSearchParams(window.location.search).get('entries');
+        const LISTS = {
+            oidc: [
+                { id: 'oidc:kc', type: 'oidc', label: '<b>公司</b>统一登录', loginUrl: '/api/auth/oidc/kc/login' },
+                { id: 'feishu', type: 'sso', labelKey: 'login.cardTitle', loginUrl: '/api/auth/feishu/login' }
+            ],
+            bad: [
+                { id: 'evil', type: 'oidc', label: '站外', loginUrl: 'https://evil.example/api/auth/x/login' },
+                { id: 'evil2', type: 'oidc', label: '协议相对', loginUrl: '//evil.example/api/auth/oidc/x/login' },
+                { id: 'js', type: 'oidc', label: '脚本', loginUrl: 'javascript:alert(1)' },
+                { id: 'oidc:ok', type: 'oidc', label: '正常', loginUrl: '/api/auth/oidc/ok/login' }
+            ],
+            none: []
+        };
+        window.__requests = [];
+        window.fetch = (url) => {
+            window.__requests.push(String(url));
+            if (url === '/api/auth/login-entries') {
+                if (kind === 'error') return Promise.resolve(new Response('{}', { status: 500 }));
+                return Promise.resolve(new Response(JSON.stringify(LISTS[kind] || [])));
+            }
+            if (url === '/api/ui/login-extensions') return Promise.resolve(new Response('{}', { status: 404 }));
+            return new Promise(() => {});
+        };
+        try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+    })();
+</script>
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+</head>
+<body class="login-page">
+<!-- 与 index.html 的登录卡片一致，只保留 login.js 用到的节点 -->
+<form id="loginForm" class="login-form">
+    <input type="text" id="username" name="username">
+    <input type="password" id="password" name="password">
+    <div class="login-notice-slot">
+        <div id="errorMsg" class="error-msg login-notice" role="alert"></div>
+    </div>
+    <div class="form-group">
+        <button type="submit" class="btn-login">登录</button>
+    </div>
+</form>
+<form id="twoFactorForm" class="login-form login-step" hidden novalidate>
+    <p class="login-step-hint" id="twoFactorHint"></p>
+    <input type="text" id="twoFactorCode">
+    <button type="submit" class="btn-login" id="twoFactorSubmit">验证</button>
+    <button type="button" class="link-btn" id="twoFactorToggle">改用恢复码</button>
+    <button type="button" class="link-btn" id="twoFactorBack">返回重新登录</button>
+    <div id="twoFactorError" class="error-msg" role="alert"></div>
+</form>
+<p class="source-notice login-source-notice" id="loginSourceNotice" hidden></p>
+<script src="/js/login.js"></script>
+</body>
+</html>

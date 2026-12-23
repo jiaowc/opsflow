@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>modal fixture</title>
+<script>
+    // 测试桩：core.js 的 DOMContentLoaded 会请求 /api/auth/user，失败就跳登录页。这里让所有请求一直挂起，
+    // 初始化停在 checkAuth，页面留在原地；每个用例从中文开始
+    window.fetch = () => new Promise(() => {});
+    try { localStorage.removeItem('opsflow.locale'); } catch (e) { /* 无痕模式等 */ }
+</script>
+<!-- 与 dashboard.html 的加载顺序一致，只取通用弹窗用到的脚本 -->
+<script src="/js/i18n/i18n.js"></script>
+<script src="/js/brand.js"></script>
+<script src="/js/core.js"></script>
+<script src="/js/ui.js"></script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="list"><button type="button" id="trigger">open</button></div>
+<div id="modalContainer"></div>
+</body>
+</html>

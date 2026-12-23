@@ -1,0 +1,45 @@
+{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "opsflow.dataClaimName" . }}
+  labels:
+    {{- include "opsflow.labels" . | nindent 4 }}
+  {{- if or .Values.persistence.keepOnUninstall .Values.persistence.annotations }}
+  annotations:
+    {{- if .Values.persistence.keepOnUninstall }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+    {{- /* keepOnUninstall 已写了 resource-policy，不再重复输出同名键 */}}
+    {{- with (ternary (omit .Values.persistence.annotations "helm.sh/resource-policy") .Values.persistence.annotations .Values.persistence.keepOnUninstall) }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  accessModes:
+    {{- toYaml .Values.persistence.accessModes | nindent 4 }}
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}
+{{- if and .Values.workspace.persistence.enabled (not .Values.workspace.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "opsflow.workspaceClaimName" . }}
+  labels:
+    {{- include "opsflow.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with .Values.workspace.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.workspace.persistence.size }}
+{{- end }}

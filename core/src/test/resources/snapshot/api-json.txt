@@ -1,0 +1,764 @@
+### GET com.opsflow.api.dto.BuildHistoryDTO full
+200 application/json
+{"buildNumber":1,"buildUrl":"buildUrl-2","status":"status-3","buildTime":"2026-01-02 03:04:05","buildTimeText":"buildTimeText-5","hasChanges":true,"changeCount":7,"stages":[{"id":"id-9","name":"name-10","status":"status-11","durationMillis":1012,"durationText":"durationText-13","startTimeMillis":1014,"errorMessage":"errorMessage-15","stepType":"stepType-16","report":{"text":"report","number":17,"time":"2026-01-02T03:04:05.12","date":"2026-01-02 03:04:05","empty":null,"list":["a","b"]},"subStages":[]}],"totalDuration":1019,"totalDurationText":"totalDurationText-20","jobId":1021,"jobNumber":"jobNumber-22","building":false,"errorMessage":"errorMessage-24","buildNodeDisplay":"buildNodeDisplay-25","deployNodeDisplay":"deployNodeDisplay-26","creatorId":1027,"creatorName":"creatorName-28","retryCount":29,"appliedReplicas":30}
+
+### GET com.opsflow.api.dto.BuildHistoryDTO empty
+200 application/json
+{"buildNumber":null,"buildUrl":null,"status":null,"buildTime":null,"buildTimeText":null,"hasChanges":null,"changeCount":null,"stages":null,"totalDuration":null,"totalDurationText":null,"jobId":null,"jobNumber":null,"building":null,"errorMessage":null,"buildNodeDisplay":null,"deployNodeDisplay":null,"creatorId":null,"creatorName":null,"retryCount":null,"appliedReplicas":null}
+
+### GET com.opsflow.api.dto.BuildJobDTO full
+200 application/json
+{"id":1001,"jobNumber":"jobNumber-2","taskName":"taskName-3","serviceId":1004,"serviceName":"serviceName-5","envId":1006,"envName":"envName-7","branch":"branch-8","gitType":"gitType-9","autoDeploy":true,"status":"status-11","buildNumber":12,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12","startTime":"2026-01-02T03:04:05.12","endTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.api.dto.BuildJobDTO empty
+200 application/json
+{"id":null,"jobNumber":null,"taskName":null,"serviceId":null,"serviceName":null,"envId":null,"envName":null,"branch":null,"gitType":null,"autoDeploy":null,"status":null,"buildNumber":null,"createTime":null,"updateTime":null,"startTime":null,"endTime":null}
+
+### GET com.opsflow.api.dto.BuildNodeDTO full
+200 application/json
+{"id":1001,"name":"name-2","label":"label-3","host":"host-4","port":5,"authType":"authType-6","credentialId":1007,"credentialName":"credentialName-8","username":"username-9","password":"password-10","privateKey":"privateKey-11","privateKeyPassphrase":"privateKeyPassphrase-12","nodeType":"nodeType-13","workDir":"workDir-14","status":"status-15","description":"description-16","hostKeyFingerprint":"hostKeyFingerprint-17","hasPassword":true,"hasPrivateKey":false}
+
+### GET com.opsflow.api.dto.BuildNodeDTO empty
+200 application/json
+{"id":null,"name":null,"label":null,"host":null,"port":null,"authType":null,"credentialId":null,"credentialName":null,"username":null,"password":null,"privateKey":null,"privateKeyPassphrase":null,"nodeType":null,"workDir":null,"status":null,"description":null,"hostKeyFingerprint":null,"hasPassword":null,"hasPrivateKey":null}
+
+### GET com.opsflow.api.dto.BuildRequest full
+200 application/json
+(键已排序) {"autoDeploy":true,"branch":"branch-4","buildParameters":{"branch":"Branch-11","code_Path":"Code_Path-12","env":"ENV-8","harbor":"Harbor-13","limit_CPU":"LIMIT_CPU-16","limit_MEM":"LIMIT_MEM-17","node":1009,"port":14,"replicas":15,"req_CPU":"REQ_CPU-18","req_MEM":"REQ_MEM-19","service_Name":"Service_Name-10"},"envId":1003,"gitType":"gitType-5","pipelineTemplateId":1006,"replicas":22,"runNow":false,"serviceId":1002,"taskName":"taskName-1"}
+
+### GET com.opsflow.api.dto.BuildRequest empty
+200 application/json
+(键已排序) {"autoDeploy":null,"branch":null,"buildParameters":null,"envId":null,"gitType":null,"pipelineTemplateId":null,"replicas":null,"runNow":null,"serviceId":null,"taskName":null}
+
+### GET com.opsflow.api.dto.BuildRequest$BuildParameters full
+200 application/json
+(键已排序) {"branch":"Branch-4","code_Path":"Code_Path-5","env":"ENV-1","harbor":"Harbor-6","limit_CPU":"LIMIT_CPU-9","limit_MEM":"LIMIT_MEM-10","node":1002,"port":7,"replicas":8,"req_CPU":"REQ_CPU-11","req_MEM":"REQ_MEM-12","service_Name":"Service_Name-3"}
+
+### GET com.opsflow.api.dto.BuildRequest$BuildParameters empty
+200 application/json
+(键已排序) {"branch":null,"code_Path":null,"env":null,"harbor":null,"limit_CPU":null,"limit_MEM":null,"node":null,"port":null,"replicas":null,"req_CPU":null,"req_MEM":null,"service_Name":null}
+
+### GET com.opsflow.api.dto.BuildResponse full
+200 application/json
+{"jobId":1001,"jobNumber":"jobNumber-2","taskName":"taskName-3","status":"status-4","imageTag":"imageTag-5","errorMessage":"errorMessage-6","startTime":"2026-01-02T03:04:05.12","endTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.api.dto.BuildResponse empty
+200 application/json
+{"jobId":null,"jobNumber":null,"taskName":null,"status":null,"imageTag":null,"errorMessage":null,"startTime":null,"endTime":null}
+
+### GET com.opsflow.api.dto.ClusterCheckItemDTO full
+200 application/json
+{"key":"key-1","name":"name-2","required":false,"passed":true,"detail":"detail-5","message":"message-6"}
+
+### GET com.opsflow.api.dto.ClusterCheckItemDTO empty
+200 application/json
+{"key":null,"name":null,"required":null,"passed":null,"detail":null,"message":null}
+
+### GET com.opsflow.api.dto.ClusterCheckRequest full
+200 application/json
+{"nodeId":1001}
+
+### GET com.opsflow.api.dto.ClusterCheckRequest empty
+200 application/json
+{"nodeId":null}
+
+### GET com.opsflow.api.dto.ClusterCheckResultDTO full
+200 application/json
+{"clusterId":1001,"clusterName":"clusterName-2","proxyNodeId":1003,"proxyNodeName":"proxyNodeName-4","passed":false,"summary":"summary-6","items":[{"key":"key-8","name":"name-9","required":true,"passed":false,"detail":"detail-12","message":"message-13"}]}
+
+### GET com.opsflow.api.dto.ClusterCheckResultDTO empty
+200 application/json
+{"clusterId":null,"clusterName":null,"proxyNodeId":null,"proxyNodeName":null,"passed":null,"summary":null,"items":[]}
+
+### GET com.opsflow.api.dto.ClusterDTO full
+200 application/json
+{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"credentialName":"credentialName-7"}
+
+### GET com.opsflow.api.dto.ClusterDTO empty
+200 application/json
+{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"credentialName":null}
+
+### GET com.opsflow.api.dto.ComponentDTO full
+200 application/json
+{"id":1001,"name":"name-2","type":"type-3","url":"url-4","authType":"authType-5","authConfig":{"first":"authConfig-6","empty":null},"credentialId":1007,"credentialName":"credentialName-8","description":"description-9","status":10}
+
+### GET com.opsflow.api.dto.ComponentDTO empty
+200 application/json
+{"id":null,"name":null,"type":null,"url":null,"authType":null,"authConfig":null,"credentialId":null,"credentialName":null,"description":null,"status":null}
+
+### GET com.opsflow.api.dto.CredentialDTO full
+200 application/json
+{"id":1001,"name":"name-2","credentialType":"credentialType-3","configData":{"first":"configData-4","empty":null},"description":"description-5","status":6}
+
+### GET com.opsflow.api.dto.CredentialDTO empty
+200 application/json
+{"id":null,"name":null,"credentialType":null,"configData":null,"description":null,"status":null}
+
+### GET com.opsflow.api.dto.EnvDTO full
+200 application/json
+{"id":1001,"name":"name-2","clusterId":1003,"k8sCluster":"k8sCluster-4","clusterServer":"clusterServer-5","k8sNamespace":"k8sNamespace-6","imageNamespace":"imageNamespace-7","effectiveImageNamespace":"effectiveImageNamespace-8","imageNamespaceWarning":"imageNamespaceWarning-9","defaultReplicas":10,"imagePullSecret":"imagePullSecret-12","effectiveImagePullSecret":"effectiveImagePullSecret-13","envType":"envType-15","status":16}
+
+### GET com.opsflow.api.dto.EnvDTO empty
+200 application/json
+{"id":null,"name":null,"clusterId":null,"k8sCluster":null,"clusterServer":null,"k8sNamespace":null,"imageNamespace":null,"effectiveImageNamespace":null,"imageNamespaceWarning":null,"defaultReplicas":null,"imagePullSecret":null,"effectiveImagePullSecret":null,"envType":null,"status":null}
+
+### GET com.opsflow.api.dto.GitRefBatchRequest full
+200 application/json
+{"queries":[{"serviceId":1002,"gitRepo":"gitRepo-3","type":"type-4"}]}
+
+### GET com.opsflow.api.dto.GitRefBatchRequest empty
+200 application/json
+{"queries":null}
+
+### GET com.opsflow.api.dto.GitRefBatchRequest$GitRefQuery full
+200 application/json
+{"serviceId":1001,"gitRepo":"gitRepo-2","type":"type-3"}
+
+### GET com.opsflow.api.dto.GitRefBatchRequest$GitRefQuery empty
+200 application/json
+{"serviceId":null,"gitRepo":null,"type":null}
+
+### GET com.opsflow.api.dto.InboxMessageDTO full
+200 application/json
+{"id":1001,"username":"username-2","title":"title-3","content":"content-4","msgType":"msgType-5","bizType":"bizType-6","bizId":"bizId-7","linkPath":"linkPath-8","readFlag":9,"createTime":"2026-01-02T03:04:05.12","actionable":false}
+
+### GET com.opsflow.api.dto.InboxMessageDTO empty
+200 application/json
+{"id":null,"username":null,"title":null,"content":null,"msgType":null,"bizType":null,"bizId":null,"linkPath":null,"readFlag":null,"createTime":null,"actionable":null}
+
+### GET com.opsflow.api.dto.InboxMessageDraft full
+200 application/json
+{"title":"title-1","content":"content-2","linkPath":"linkPath-3","msgType":"msgType-4","bizType":"bizType-5","bizId":"bizId-6"}
+
+### GET com.opsflow.api.dto.InboxMessageDraft empty
+200 application/json
+{"title":null,"content":null,"linkPath":null,"msgType":null,"bizType":null,"bizId":null}
+
+### GET com.opsflow.api.dto.NodeEnvCheckItemDTO full
+200 application/json
+{"key":"key-1","name":"name-2","required":false,"passed":true,"version":"version-5","message":"message-6"}
+
+### GET com.opsflow.api.dto.NodeEnvCheckItemDTO empty
+200 application/json
+{"key":null,"name":null,"required":null,"passed":null,"version":null,"message":null}
+
+### GET com.opsflow.api.dto.NodeEnvCheckResultDTO full
+200 application/json
+{"nodeId":1001,"nodeName":"nodeName-2","nodeType":"nodeType-3","passed":true,"summary":"summary-5","status":"status-6","items":[{"key":"key-8","name":"name-9","required":true,"passed":false,"version":"version-12","message":"message-13"}]}
+
+### GET com.opsflow.api.dto.NodeEnvCheckResultDTO empty
+200 application/json
+{"nodeId":null,"nodeName":null,"nodeType":null,"passed":null,"summary":null,"status":null,"items":null}
+
+### GET com.opsflow.api.dto.PermissionDTO full
+200 application/json
+{"id":1001,"name":"name-2","code":"code-3","description":"description-4","parentId":1005,"status":6,"children":[{"id":1008,"name":"name-9","code":"code-10","description":"description-11","parentId":1012,"status":13,"children":[]}]}
+
+### GET com.opsflow.api.dto.PermissionDTO empty
+200 application/json
+{"id":null,"name":null,"code":null,"description":null,"parentId":null,"status":null,"children":null}
+
+### GET com.opsflow.api.dto.PipelineBoardViewDTO full
+200 application/json
+{"id":1001,"name":"name-2","envId":1003,"envName":"envName-4","description":"description-5","sortOrder":6,"status":7,"roleIds":[1008],"roleNames":["roleNames-9"]}
+
+### GET com.opsflow.api.dto.PipelineBoardViewDTO empty
+200 application/json
+{"id":null,"name":null,"envId":null,"envName":null,"description":null,"sortOrder":null,"status":null,"roleIds":null,"roleNames":null}
+
+### GET com.opsflow.api.dto.PipelineDTO full
+200 application/json
+{"id":1001,"name":"name-2","pipelineType":"pipelineType-3","description":"description-4","steps":[{"stepType":"stepType-6","stepTemplateId":1007,"stepName":"stepName-8","enabled":false,"nodeSelection":"nodeSelection-10","nodeId":1011,"parameters":{"first":"parameters-12","empty":null},"order":13,"timeoutSeconds":14}],"script":"script-15","parameterDefinitions":{"first":"parameterDefinitions-16","empty":null},"buildNodeIds":[1017],"deployNodeId":1018,"buildNodeName":"buildNodeName-19","deployNodeName":"deployNodeName-20","notifyTargets":[{"channelId":1022,"onSuccess":false,"onFailure":true,"mentionOnFailure":false}],"status":26}
+
+### GET com.opsflow.api.dto.PipelineDTO empty
+200 application/json
+{"id":null,"name":null,"pipelineType":null,"description":null,"steps":null,"script":null,"parameterDefinitions":null,"buildNodeIds":null,"deployNodeId":null,"buildNodeName":null,"deployNodeName":null,"notifyTargets":null,"status":null}
+
+### GET com.opsflow.api.dto.PipelineJobPageResult full
+200 application/json
+{"items":[{"id":1002,"jobNumber":"jobNumber-3","taskName":"taskName-4","name":"name-5","serviceId":1006,"serviceName":"serviceName-7","envId":1008,"envName":"envName-9","branch":"branch-10","gitType":"gitType-11","gitRepo":"gitRepo-12","status":"status-13","building":true,"lastDuration":1015,"lastDurationText":"lastDurationText-16","pipelineTemplateId":1017,"pipelineTemplateName":"pipelineTemplateName-18","createTimeText":"createTimeText-19","creatorName":"creatorName-20","buildNodeDisplay":"buildNodeDisplay-21","deployNodeDisplay":"deployNodeDisplay-22","latestBuildId":1023,"latestStages":[],"managedJob":false,"editable":true,"deletable":false,"webhookEnabled":true,"operable":false,"retryable":true,"blockedReason":"blockedReason-31","superseded":true,"rollbackable":false,"prodEnv":true,"queued":false,"queuePosition":36,"replicas":37,"effectiveReplicas":38,"replicasSource":"replicasSource-39"}],"total":1040,"page":41,"pageSize":42,"totalPages":43}
+
+### GET com.opsflow.api.dto.PipelineJobPageResult empty
+200 application/json
+{"items":null,"total":0,"page":0,"pageSize":0,"totalPages":0}
+
+### GET com.opsflow.api.dto.PipelineJobViewDTO full
+200 application/json
+{"id":1001,"jobNumber":"jobNumber-2","taskName":"taskName-3","name":"name-4","serviceId":1005,"serviceName":"serviceName-6","envId":1007,"envName":"envName-8","branch":"branch-9","gitType":"gitType-10","gitRepo":"gitRepo-11","status":"status-12","building":false,"lastDuration":1014,"lastDurationText":"lastDurationText-15","pipelineTemplateId":1016,"pipelineTemplateName":"pipelineTemplateName-17","createTimeText":"createTimeText-18","creatorName":"creatorName-19","buildNodeDisplay":"buildNodeDisplay-20","deployNodeDisplay":"deployNodeDisplay-21","latestBuildId":1022,"latestStages":[{"id":"id-24","name":"name-25","status":"status-26","durationMillis":1027,"durationText":"durationText-28","startTimeMillis":1029,"errorMessage":"errorMessage-30","stepType":"stepType-31","report":{"text":"report","number":32,"time":"2026-01-02T03:04:05.12","date":"2026-01-02 03:04:05","empty":null,"list":["a","b"]},"subStages":[]}],"managedJob":true,"editable":false,"deletable":true,"webhookEnabled":false,"operable":true,"retryable":false,"blockedReason":"blockedReason-40","superseded":false,"rollbackable":true,"prodEnv":false,"queued":true,"queuePosition":45,"replicas":46,"effectiveReplicas":47,"replicasSource":"replicasSource-48"}
+
+### GET com.opsflow.api.dto.PipelineJobViewDTO empty
+200 application/json
+{"id":null,"jobNumber":null,"taskName":null,"name":null,"serviceId":null,"serviceName":null,"envId":null,"envName":null,"branch":null,"gitType":null,"gitRepo":null,"status":null,"building":null,"lastDuration":null,"lastDurationText":null,"pipelineTemplateId":null,"pipelineTemplateName":null,"createTimeText":null,"creatorName":null,"buildNodeDisplay":null,"deployNodeDisplay":null,"latestBuildId":null,"latestStages":null,"managedJob":null,"editable":null,"deletable":null,"webhookEnabled":null,"operable":null,"retryable":null,"blockedReason":null,"superseded":null,"rollbackable":null,"prodEnv":null,"queued":null,"queuePosition":null,"replicas":null,"effectiveReplicas":null,"replicasSource":null}
+
+### GET com.opsflow.api.dto.PipelineNotifyTargetDTO full
+200 application/json
+{"channelId":1001,"onSuccess":true,"onFailure":false,"mentionOnFailure":true}
+
+### GET com.opsflow.api.dto.PipelineNotifyTargetDTO empty
+200 application/json
+{"channelId":null,"onSuccess":null,"onFailure":null,"mentionOnFailure":null}
+
+### GET com.opsflow.api.dto.PipelineRetryOptionsDTO full
+200 application/json
+{"retryCount":1,"retryable":true,"running":false,"blockedReason":"blockedReason-4","defaultStep":5,"steps":[{"order":7,"stageId":1008,"name":"name-9","status":"status-10","retryable":false,"reason":"reason-12"}]}
+
+### GET com.opsflow.api.dto.PipelineRetryOptionsDTO empty
+200 application/json
+{"retryCount":null,"retryable":false,"running":false,"blockedReason":null,"defaultStep":null,"steps":[]}
+
+### GET com.opsflow.api.dto.PipelineRetryOptionsDTO$StepOption full
+200 application/json
+{"order":1,"stageId":1002,"name":"name-3","status":"status-4","retryable":false,"reason":"reason-6"}
+
+### GET com.opsflow.api.dto.PipelineRetryOptionsDTO$StepOption empty
+200 application/json
+{"order":null,"stageId":null,"name":null,"status":null,"retryable":false,"reason":null}
+
+### GET com.opsflow.api.dto.PipelineRetryRequest full
+200 application/json
+{"fromStep":1}
+
+### GET com.opsflow.api.dto.PipelineRetryRequest empty
+200 application/json
+{"fromStep":null}
+
+### GET com.opsflow.api.dto.PipelineStageDTO full
+200 application/json
+{"id":"id-1","name":"name-2","status":"status-3","durationMillis":1004,"durationText":"durationText-5","startTimeMillis":1006,"errorMessage":"errorMessage-7","stepType":"stepType-8","report":{"text":"report","number":9,"time":"2026-01-02T03:04:05.12","date":"2026-01-02 03:04:05","empty":null,"list":["a","b"]},"subStages":[{"id":"id-11","name":"name-12","status":"status-13","durationMillis":1014,"durationText":"durationText-15","startTimeMillis":1016,"errorMessage":"errorMessage-17","stepType":"stepType-18","report":{"text":"report","number":19,"time":"2026-01-02T03:04:05.12","date":"2026-01-02 03:04:05","empty":null,"list":["a","b"]},"subStages":[]}]}
+
+### GET com.opsflow.api.dto.PipelineStageDTO empty
+200 application/json
+{"id":null,"name":null,"status":null,"durationMillis":null,"durationText":null,"startTimeMillis":null,"errorMessage":null,"stepType":null,"report":null,"subStages":null}
+
+### GET com.opsflow.api.dto.PipelineStepDTO full
+200 application/json
+{"stepType":"stepType-1","stepTemplateId":1002,"stepName":"stepName-3","enabled":true,"nodeSelection":"nodeSelection-5","nodeId":1006,"parameters":{"first":"parameters-7","empty":null},"order":8,"timeoutSeconds":9}
+
+### GET com.opsflow.api.dto.PipelineStepDTO empty
+200 application/json
+{"stepType":null,"stepTemplateId":null,"stepName":null,"enabled":null,"nodeSelection":null,"nodeId":null,"parameters":null,"order":null,"timeoutSeconds":null}
+
+### GET com.opsflow.api.dto.PipelineStepDefDTO full
+200 application/json
+{"id":1001,"name":"name-2","stepType":"stepType-3","phase":"phase-4","description":"description-5","contentConfig":{"first":"contentConfig-6","empty":null},"timeoutSeconds":7,"status":8}
+
+### GET com.opsflow.api.dto.PipelineStepDefDTO empty
+200 application/json
+{"id":null,"name":null,"stepType":null,"phase":null,"description":null,"contentConfig":null,"timeoutSeconds":null,"status":null}
+
+### GET com.opsflow.api.dto.PipelineTemplateDTO full
+200 application/json
+{"id":1001,"name":"name-2","type":"type-3","description":"description-4","content":"content-5","baseImage":"baseImage-6","envName":"envName-7","serviceType":"serviceType-8","status":9}
+
+### GET com.opsflow.api.dto.PipelineTemplateDTO empty
+200 application/json
+{"id":null,"name":null,"type":null,"description":null,"content":null,"baseImage":null,"envName":null,"serviceType":null,"status":null}
+
+### GET com.opsflow.api.dto.PipelineViewDTO full
+200 application/json
+{"jobName":"jobName-1","taskName":"taskName-2","branch":"branch-3","serviceName":"serviceName-4","envName":"envName-5","pipelineTemplateName":"pipelineTemplateName-6","buildNodeDisplay":"buildNodeDisplay-7","deployNodeDisplay":"deployNodeDisplay-8","highlightJobId":1009,"currentStatus":"currentStatus-10","buildHistory":[{"buildNumber":12,"buildUrl":"buildUrl-13","status":"status-14","buildTime":"2026-01-02 03:04:05","buildTimeText":"buildTimeText-16","hasChanges":false,"changeCount":18,"stages":[],"totalDuration":1020,"totalDurationText":"totalDurationText-21","jobId":1022,"jobNumber":"jobNumber-23","building":true,"errorMessage":"errorMessage-25","buildNodeDisplay":"buildNodeDisplay-26","deployNodeDisplay":"deployNodeDisplay-27","creatorId":1028,"creatorName":"creatorName-29","retryCount":30,"appliedReplicas":31}],"totalBuilds":32,"currentPage":33,"pageSize":34,"totalPages":35}
+
+### GET com.opsflow.api.dto.PipelineViewDTO empty
+200 application/json
+{"jobName":null,"taskName":null,"branch":null,"serviceName":null,"envName":null,"pipelineTemplateName":null,"buildNodeDisplay":null,"deployNodeDisplay":null,"highlightJobId":null,"currentStatus":null,"buildHistory":null,"totalBuilds":null,"currentPage":null,"pageSize":null,"totalPages":null}
+
+### GET com.opsflow.api.dto.RoleDTO full
+200 application/json
+{"id":1001,"name":"name-2","code":"code-3","description":"description-4","status":5,"permissions":[{"id":1007,"name":"name-8","code":"code-9","description":"description-10","parentId":1011,"status":12,"children":[]}],"permissionIds":[1014],"grantable":false}
+
+### GET com.opsflow.api.dto.RoleDTO empty
+200 application/json
+{"id":null,"name":null,"code":null,"description":null,"status":null,"permissions":null,"permissionIds":null,"grantable":null}
+
+### GET com.opsflow.api.dto.RollbackCandidateDTO full
+200 application/json
+{"jobId":1001,"jobNumber":"jobNumber-2","imageFullName":"imageFullName-3","imageTag":"imageTag-4","createTimeText":"createTimeText-5","current":true}
+
+### GET com.opsflow.api.dto.RollbackCandidateDTO empty
+200 application/json
+{"jobId":null,"jobNumber":null,"imageFullName":null,"imageTag":null,"createTimeText":null,"current":null}
+
+### GET com.opsflow.api.dto.RollbackRequest full
+200 application/json
+{"sourceJobId":1001,"confirmed":true}
+
+### GET com.opsflow.api.dto.RollbackRequest empty
+200 application/json
+{"sourceJobId":null,"confirmed":null}
+
+### GET com.opsflow.api.dto.ServiceDTO full
+200 application/json
+{"id":1001,"name":"name-2","projectId":1003,"projectName":"projectName-4","code":"code-5","gitRepo":"gitRepo-6","componentId":1007,"componentName":"componentName-8","gitRepoPath":"gitRepoPath-9","gitType":"gitType-10","defaultBranch":"defaultBranch-11","serviceType":"serviceType-12","servicePort":13,"artifactPath":"artifactPath-14","status":15,"ownerUserId":1016,"ownerName":"ownerName-17"}
+
+### GET com.opsflow.api.dto.ServiceDTO empty
+200 application/json
+{"id":null,"name":null,"projectId":null,"projectName":null,"code":null,"gitRepo":null,"componentId":null,"componentName":null,"gitRepoPath":null,"gitType":null,"defaultBranch":null,"serviceType":null,"servicePort":null,"artifactPath":null,"status":null,"ownerUserId":null,"ownerName":null}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO full
+200 application/json
+{"action":{"pendingApprovals":1002,"unreadInbox":1003,"runningJobs":1004,"todayBuilds":1005,"todaySuccess":1006,"todayFailed":1007,"todaySuccessRate":8.5,"offlineNodes":1009,"totalNodes":1010},"buildTrend":[{"date":"date-12","success":1013,"failed":1014,"total":1015}],"deployFunnel":{"pendingApproval":1017,"approvedPending":1018,"deploying":1019,"success":1020,"failed":1021},"runningJobs":[{"type":"type-23","id":1024,"title":"title-25","meta":"meta-26","status":"status-27","timeText":"timeText-28","linkSection":"linkSection-29","failedStage":"failedStage-30","reason":"reason-31","timeMillis":1032}],"recentFailures":[{"type":"type-35","id":1036,"title":"title-37","meta":"meta-38","status":"status-39","timeText":"timeText-40","linkSection":"linkSection-41","failedStage":"failedStage-42","reason":"reason-43","timeMillis":1044}],"views":[{"id":1047,"name":"name-48","envId":1049,"envName":"envName-50"}]}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO empty
+200 application/json
+{"action":{"pendingApprovals":null,"unreadInbox":0,"runningJobs":0,"todayBuilds":0,"todaySuccess":0,"todayFailed":0,"todaySuccessRate":null,"offlineNodes":0,"totalNodes":0},"buildTrend":[],"deployFunnel":null,"runningJobs":[],"recentFailures":[],"views":[]}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$ActionSummary full
+200 application/json
+{"pendingApprovals":1001,"unreadInbox":1002,"runningJobs":1003,"todayBuilds":1004,"todaySuccess":1005,"todayFailed":1006,"todaySuccessRate":7.5,"offlineNodes":1008,"totalNodes":1009}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$ActionSummary empty
+200 application/json
+{"pendingApprovals":null,"unreadInbox":0,"runningJobs":0,"todayBuilds":0,"todaySuccess":0,"todayFailed":0,"todaySuccessRate":null,"offlineNodes":0,"totalNodes":0}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$DayTrend full
+200 application/json
+{"date":"date-1","success":1002,"failed":1003,"total":1004}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$DayTrend empty
+200 application/json
+{"date":null,"success":0,"failed":0,"total":0}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$DeployFunnel full
+200 application/json
+{"pendingApproval":1001,"approvedPending":1002,"deploying":1003,"success":1004,"failed":1005}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$DeployFunnel empty
+200 application/json
+{"pendingApproval":0,"approvedPending":0,"deploying":0,"success":0,"failed":0}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$RecentItem full
+200 application/json
+{"type":"type-1","id":1002,"title":"title-3","meta":"meta-4","status":"status-5","timeText":"timeText-6","linkSection":"linkSection-7","failedStage":"failedStage-8","reason":"reason-9","timeMillis":1010}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$RecentItem empty
+200 application/json
+{"type":null,"id":null,"title":null,"meta":null,"status":null,"timeText":null,"linkSection":null,"failedStage":null,"reason":null,"timeMillis":null}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$ViewShortcut full
+200 application/json
+{"id":1001,"name":"name-2","envId":1003,"envName":"envName-4"}
+
+### GET com.opsflow.api.dto.StatisticsOverviewDTO$ViewShortcut empty
+200 application/json
+{"id":null,"name":null,"envId":null,"envName":null}
+
+### GET com.opsflow.api.dto.SystemConfigDTO full
+200 application/json
+{"id":1001,"configType":"configType-2","configKey":"configKey-3","configValue":"configValue-4","description":"description-5"}
+
+### GET com.opsflow.api.dto.SystemConfigDTO empty
+200 application/json
+{"id":null,"configType":null,"configKey":null,"configValue":null,"description":null}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO full
+200 application/json
+{"type":"type-1","passed":true,"blocked":false,"errors":[{"line":5,"message":"message-6"}],"issues":[{"placeholder":"placeholder-8","lines":[9],"message":"message-10","suggestion":"suggestion-11"}],"used":[{"name":"name-13","description":"description-14","condition":"condition-15","lines":[16]}],"passthrough":["passthrough-17"],"supported":[{"name":"name-19","description":"description-20","condition":"condition-21"}]}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO empty
+200 application/json
+{"type":null,"passed":false,"blocked":false,"errors":[],"issues":[],"used":[],"passthrough":[],"supported":[]}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$Issue full
+200 application/json
+{"placeholder":"placeholder-1","lines":[2],"message":"message-3","suggestion":"suggestion-4"}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$Issue empty
+200 application/json
+{"placeholder":null,"lines":[],"message":null,"suggestion":null}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$StructureError full
+200 application/json
+{"line":1,"message":"message-2"}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$StructureError empty
+200 application/json
+{"line":null,"message":null}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$UsedVariable full
+200 application/json
+{"name":"name-1","description":"description-2","condition":"condition-3","lines":[4]}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$UsedVariable empty
+200 application/json
+{"name":null,"description":null,"condition":null,"lines":[]}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$Variable full
+200 application/json
+{"name":"name-1","description":"description-2","condition":"condition-3"}
+
+### GET com.opsflow.api.dto.TemplateVariableCheckDTO$Variable empty
+200 application/json
+{"name":null,"description":null,"condition":null}
+
+### GET com.opsflow.api.dto.UserDTO full
+200 application/json
+{"id":1001,"username":"username-2","password":"password-3","realName":"realName-4","email":"email-5","phone":"phone-6","status":7,"source":"source-8","extra":{"text":"extra","number":9,"time":"2026-01-02T03:04:05.12","date":"2026-01-02 03:04:05","empty":null,"list":["a","b"]},"twoFactorEnabled":true,"roles":[{"id":1012,"name":"name-13","code":"code-14","description":"description-15","status":16,"permissions":[],"permissionIds":[1018],"grantable":false}],"roleIds":[1020]}
+
+### GET com.opsflow.api.dto.UserDTO empty
+200 application/json
+{"id":null,"username":null,"password":null,"realName":null,"email":null,"phone":null,"status":null,"source":null,"extra":null,"twoFactorEnabled":null,"roles":null,"roleIds":null}
+
+### GET com.opsflow.dao.model.AuditLog full
+200 application/json
+{"id":1001,"userId":1002,"username":"username-3","module":"module-4","action":"action-5","httpMethod":"httpMethod-6","path":"path-7","targetId":"targetId-8","requestSummary":"requestSummary-9","success":10,"statusCode":11,"errorMessage":"errorMessage-12","clientIp":"clientIp-13","durationMs":1014,"createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.AuditLog empty
+200 application/json
+{"id":null,"userId":null,"username":null,"module":null,"action":null,"httpMethod":null,"path":null,"targetId":null,"requestSummary":null,"success":null,"statusCode":null,"errorMessage":null,"clientIp":null,"durationMs":null,"createTime":null}
+
+### GET com.opsflow.dao.model.BuildJob full
+200 application/json
+{"id":1001,"jobNumber":"jobNumber-2","taskName":"taskName-3","serviceId":1004,"envId":1005,"branch":"branch-6","gitType":"gitType-7","nextBranch":"nextBranch-8","nextGitType":"nextGitType-9","buildNumber":10,"imageTag":"imageTag-11","imageFullName":"imageFullName-12","status":"status-13","errorMessage":"errorMessage-14","creatorId":1015,"startTime":"2026-01-02T03:04:05.12","endTime":"2026-01-02T03:04:05.12","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12","pipelineTemplateId":1020,"buildParameters":"buildParameters-21","buildNodeId":1022,"retryCount":23,"deployTaskId":1024,"replicas":25,"appliedReplicas":26,"supersededAt":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.BuildJob empty
+200 application/json
+{"id":null,"jobNumber":null,"taskName":null,"serviceId":null,"envId":null,"branch":null,"gitType":null,"nextBranch":null,"nextGitType":null,"buildNumber":null,"imageTag":null,"imageFullName":null,"status":null,"errorMessage":null,"creatorId":null,"startTime":null,"endTime":null,"createTime":null,"updateTime":null,"pipelineTemplateId":null,"buildParameters":null,"buildNodeId":null,"retryCount":null,"deployTaskId":null,"replicas":null,"appliedReplicas":null,"supersededAt":null}
+
+### GET com.opsflow.dao.model.BuildJobGroupPageRow full
+200 application/json
+{"latestId":1001,"anchorId":1002}
+
+### GET com.opsflow.dao.model.BuildJobGroupPageRow empty
+200 application/json
+{"latestId":null,"anchorId":null}
+
+### GET com.opsflow.dao.model.BuildJobStage full
+200 application/json
+{"id":1001,"buildJobId":1002,"stepOrder":3,"stepType":"stepType-4","stepName":"stepName-5","status":"status-6","durationMs":1007,"logPath":"logPath-8","logPreview":"logPreview-9","errorMessage":"errorMessage-10","outputData":"outputData-11","startTime":"2026-01-02T03:04:05.12","endTime":"2026-01-02T03:04:05.12","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.BuildJobStage empty
+200 application/json
+{"id":null,"buildJobId":null,"stepOrder":null,"stepType":null,"stepName":null,"status":null,"durationMs":null,"logPath":null,"logPreview":null,"errorMessage":null,"outputData":null,"startTime":null,"endTime":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.BuildNode full
+200 application/json
+{"id":1001,"name":"name-2","label":"label-3","host":"host-4","port":5,"authType":"authType-6","credentialId":1007,"username":"username-8","password":"password-9","privateKey":"privateKey-10","privateKeyPassphrase":"privateKeyPassphrase-11","hostKey":"hostKey-12","hostKeyFingerprint":"hostKeyFingerprint-13","nodeType":"nodeType-14","workDir":"workDir-15","status":"status-16","description":"description-17","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.BuildNode empty
+200 application/json
+{"id":null,"name":null,"label":null,"host":null,"port":null,"authType":null,"credentialId":null,"username":null,"password":null,"privateKey":null,"privateKeyPassphrase":null,"hostKey":null,"hostKeyFingerprint":null,"nodeType":null,"workDir":null,"status":null,"description":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Cluster full
+200 application/json
+{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Cluster empty
+200 application/json
+{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Component full
+200 application/json
+{"id":1001,"name":"name-2","type":"type-3","url":"url-4","authType":"authType-5","authConfig":"authConfig-6","credentialId":1007,"description":"description-8","status":9,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Component empty
+200 application/json
+{"id":null,"name":null,"type":null,"url":null,"authType":null,"authConfig":null,"credentialId":null,"description":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Credential full
+200 application/json
+{"id":1001,"name":"name-2","credentialType":"credentialType-3","configData":"configData-4","description":"description-5","status":6,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Credential empty
+200 application/json
+{"id":null,"name":null,"credentialType":null,"configData":null,"description":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Env full
+200 application/json
+{"id":1001,"name":"name-2","clusterId":1003,"k8sNamespace":"k8sNamespace-4","imageNamespace":"imageNamespace-5","defaultReplicas":6,"imagePullSecret":"imagePullSecret-7","envType":"envType-8","status":9,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12","prodEnv":false}
+
+### GET com.opsflow.dao.model.Env empty
+200 application/json
+{"id":null,"name":null,"clusterId":null,"k8sNamespace":null,"imageNamespace":null,"defaultReplicas":null,"imagePullSecret":null,"envType":null,"status":null,"createTime":null,"updateTime":null,"prodEnv":false}
+
+### GET com.opsflow.dao.model.InboxMessage full
+200 application/json
+{"id":1001,"username":"username-2","title":"title-3","content":"content-4","msgType":"msgType-5","bizType":"bizType-6","bizId":"bizId-7","linkPath":"linkPath-8","readFlag":9,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.InboxMessage empty
+200 application/json
+{"id":null,"username":null,"title":null,"content":null,"msgType":null,"bizType":null,"bizId":null,"linkPath":null,"readFlag":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.LoginProvider full
+200 application/json
+{"id":1001,"type":"type-2","code":"code-3","name":"name-4","enabled":5,"sortOrder":6,"config":"config-7","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.LoginProvider empty
+200 application/json
+{"id":null,"type":null,"code":null,"name":null,"enabled":null,"sortOrder":null,"config":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Permission full
+200 application/json
+{"id":1001,"name":"name-2","code":"code-3","description":"description-4","parentId":1005,"status":6,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Permission empty
+200 application/json
+{"id":null,"name":null,"code":null,"description":null,"parentId":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Pipeline full
+200 application/json
+{"id":1001,"name":"name-2","pipelineType":"pipelineType-3","description":"description-4","stepsConfig":"stepsConfig-5","parameterDefinitions":"parameterDefinitions-6","buildNodeIds":"buildNodeIds-7","deployNodeId":1008,"notifyConfig":"notifyConfig-9","status":10,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Pipeline empty
+200 application/json
+{"id":null,"name":null,"pipelineType":null,"description":null,"stepsConfig":null,"parameterDefinitions":null,"buildNodeIds":null,"deployNodeId":null,"notifyConfig":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.PipelineStepDef full
+200 application/json
+{"id":1001,"name":"name-2","stepType":"stepType-3","phase":"phase-4","description":"description-5","contentConfig":"contentConfig-6","timeoutSeconds":7,"status":8,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineStepDef empty
+200 application/json
+{"id":null,"name":null,"stepType":null,"phase":null,"description":null,"contentConfig":null,"timeoutSeconds":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.PipelineTaskOrder full
+200 application/json
+{"id":1001,"userId":1002,"anchorJobId":1003,"sortOrder":4,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineTaskOrder empty
+200 application/json
+{"id":null,"userId":null,"anchorJobId":null,"sortOrder":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.PipelineTemplate full
+200 application/json
+{"id":1001,"name":"name-2","type":"type-3","description":"description-4","content":"content-5","baseImage":"baseImage-6","serviceType":"serviceType-7","status":8,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineTemplate empty
+200 application/json
+{"id":null,"name":null,"type":null,"description":null,"content":null,"baseImage":null,"serviceType":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.PipelineView full
+200 application/json
+{"id":1001,"name":"name-2","envId":1003,"description":"description-4","sortOrder":5,"status":6,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineView empty
+200 application/json
+{"id":null,"name":null,"envId":null,"description":null,"sortOrder":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.PipelineViewRole full
+200 application/json
+{"id":1001,"viewId":1002,"roleId":1003,"createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineViewRole empty
+200 application/json
+{"id":null,"viewId":null,"roleId":null,"createTime":null}
+
+### GET com.opsflow.dao.model.PipelineWebhookTrigger full
+200 application/json
+{"id":1001,"anchorJobId":1002,"enabled":3,"updateBy":"updateBy-4","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.PipelineWebhookTrigger empty
+200 application/json
+{"id":null,"anchorJobId":null,"enabled":null,"updateBy":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.Project full
+200 application/json
+{"id":1001,"name":"name-2","description":"description-3","ownerUserId":1004,"status":5,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Project empty
+200 application/json
+{"id":null,"name":null,"description":null,"ownerUserId":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.ProjectMember full
+200 application/json
+{"id":1001,"projectId":1002,"userId":1003,"role":"role-4","createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.ProjectMember empty
+200 application/json
+{"id":null,"projectId":null,"userId":null,"role":null,"createTime":null}
+
+### GET com.opsflow.dao.model.Role full
+200 application/json
+{"id":1001,"name":"name-2","code":"code-3","description":"description-4","status":5,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Role empty
+200 application/json
+{"id":null,"name":null,"code":null,"description":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.RolePermission full
+200 application/json
+{"id":1001,"roleId":1002,"permissionId":1003,"createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.RolePermission empty
+200 application/json
+{"id":null,"roleId":null,"permissionId":null,"createTime":null}
+
+### GET com.opsflow.dao.model.Service full
+200 application/json
+{"id":1001,"name":"name-2","projectId":1003,"code":"code-4","gitRepo":"gitRepo-5","componentId":1006,"gitRepoPath":"gitRepoPath-7","gitType":"gitType-8","defaultBranch":"defaultBranch-9","serviceType":"serviceType-10","servicePort":11,"k8sDeployment":"k8sDeployment-12","k8sNamespace":"k8sNamespace-13","dockerfilePath":"dockerfilePath-14","buildCommand":"buildCommand-15","artifactPath":"artifactPath-16","ownerUserId":1017,"status":18,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.Service empty
+200 application/json
+{"id":null,"name":null,"projectId":null,"code":null,"gitRepo":null,"componentId":null,"gitRepoPath":null,"gitType":null,"defaultBranch":null,"serviceType":null,"servicePort":null,"k8sDeployment":null,"k8sNamespace":null,"dockerfilePath":null,"buildCommand":null,"artifactPath":null,"ownerUserId":null,"status":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.SystemConfig full
+200 application/json
+{"id":1001,"configType":"configType-2","configKey":"configKey-3","configValue":"configValue-4","description":"description-5","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.SystemConfig empty
+200 application/json
+{"id":null,"configType":null,"configKey":null,"configValue":null,"description":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.User full
+200 application/json
+{"id":1001,"username":"username-2","password":"password-3","realName":"realName-4","email":"email-5","phone":"phone-6","status":7,"source":"source-8","credentialVersion":9,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.User empty
+200 application/json
+{"id":null,"username":null,"password":null,"realName":null,"email":null,"phone":null,"status":null,"source":null,"credentialVersion":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.UserExternalIdentity full
+200 application/json
+{"id":1001,"userId":1002,"provider":"provider-3","subject":"subject-4","unionId":"unionId-5","createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.UserExternalIdentity empty
+200 application/json
+{"id":null,"userId":null,"provider":null,"subject":null,"unionId":null,"createTime":null,"updateTime":null}
+
+### GET com.opsflow.dao.model.UserRecoveryCode full
+200 application/json
+{"id":1001,"userId":1002,"codeHash":"codeHash-3","usedTime":"2026-01-02T03:04:05.12","createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.UserRecoveryCode empty
+200 application/json
+{"id":null,"userId":null,"codeHash":null,"usedTime":null,"createTime":null}
+
+### GET com.opsflow.dao.model.UserRole full
+200 application/json
+{"id":1001,"userId":1002,"roleId":1003,"createTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.UserRole empty
+200 application/json
+{"id":null,"userId":null,"roleId":null,"createTime":null}
+
+### GET com.opsflow.dao.model.UserTwoFactor full
+200 application/json
+{"id":1001,"userId":1002,"secret":"secret-3","enabled":4,"confirmedTime":"2026-01-02T03:04:05.12","lastUsedStep":1006,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+
+### GET com.opsflow.dao.model.UserTwoFactor empty
+200 application/json
+{"id":null,"userId":null,"secret":null,"enabled":null,"confirmedTime":null,"lastUsedStep":null,"createTime":null,"updateTime":null}
+
+### GET values
+200 application/json
+{"localDateTime":"2026-01-02T03:04:05.12","localDate":"2026-01-02","localTime":"03:04:05","localTimeNanos":"03:04:05.12","instant":"2026-01-01T19:04:05.120Z","date":"2026-01-02 03:04:05","sqlTimestamp":"2026-01-02 03:04:05","bigLong":9007199254740993,"double":0.30000000000000004,"bigDecimal":12.340,"enum":"JSON","bytes":"AQID","emptyList":[],"nullValue":null,"char":"x","nested":{"a":1}}
+
+### POST echo-user {"id":7,"username":"u","zzUnknown":1,"extra":{"k":"v"},"enabled":null}
+200 application/json
+{"id":7,"username":"u","password":null,"realName":null,"email":null,"phone":null,"status":null,"source":null,"extra":{"k":"v"},"twoFactorEnabled":null,"roles":null,"roleIds":null}
+
+### POST echo-user {}
+200 application/json
+{"id":null,"username":null,"password":null,"realName":null,"email":null,"phone":null,"status":null,"source":null,"extra":null,"twoFactorEnabled":null,"roles":null,"roleIds":null}
+
+### POST echo-build {"pipelineId":"12","params":{"a":"b"},"zzUnknown":[1,2]}
+200 application/json
+(键已排序) {"autoDeploy":null,"branch":null,"buildParameters":null,"envId":null,"gitType":null,"pipelineTemplateId":null,"replicas":null,"runNow":null,"serviceId":null,"taskName":null}
+
+### POST echo-build {"pipelineId":null}
+200 application/json
+(键已排序) {"autoDeploy":null,"branch":null,"buildParameters":null,"envId":null,"gitType":null,"pipelineTemplateId":null,"replicas":null,"runNow":null,"serviceId":null,"taskName":null}
+
+### POST echo-rollback {}
+200 application/json
+{"sourceJobId":null,"confirmed":null}
+
+### POST echo-retry {}
+200 application/json
+{"fromStep":null}
+
+### POST echo-gitref {}
+200 application/json
+{"queries":null}
+
+### POST echo-cluster {}
+200 application/json
+{"nodeId":null}
+
+### POST echo-map {"i":1,"l":9007199254740993,"d":1.5,"e":1e2,"s":"x","b":true,"n":null,"a":[1,"2"],"o":{"x":1}}
+200 application/json
+{"body":{"i":1,"l":9007199254740993,"d":1.5,"e":100.0,"s":"x","b":true,"n":null,"a":[1,"2"],"o":{"x":1}},"types":{"i":"Integer","l":"Long","d":"Double","e":"Double","s":"String","b":"Boolean","n":"null","a":"ArrayList","o":"LinkedHashMap"}}
+
+### POST echo-map {"a":1} trailing
+200 application/json
+{"body":{"a":1},"types":{"a":"Integer"}}
+
+### POST echo-map {"a":1,}
+400 application/json
+{"error":"参数错误","message":"请求体格式不正确"}
+
+### POST echo-map not json
+400 application/json
+{"error":"参数错误","message":"请求体格式不正确"}
+
+### POST echo-map 
+400 application/json
+{"error":"参数错误","message":"请求体格式不正确"}
+
+### POST echo-map text/plain
+415 application/json
+{"error":"请求格式不支持","message":"接口不支持 Content-Type: text/plain，请使用 application/json, application/*+json"}
+
+### GET fail business
+400 application/json
+{"error":"业务错误","message":"业务错误示例"}
+
+### GET fail notfound
+404 application/json
+{"error":"资源不存在","message":"对象不存在示例"}
+
+### GET fail denied
+403 application/json
+{"error":"无权限","message":"没有权限示例"}
+
+### GET fail illegal
+400 application/json
+{"error":"参数错误","message":"参数不合法示例"}
+
+### GET fail runtime
+500 application/json
+{"error":"服务器错误","message":"内部错误示例"}
+
+### GET param missing
+400 application/json
+{"error":"参数错误","message":"缺少必填参数: id"}
+
+### GET param mismatch
+400 application/json
+{"error":"参数错误","message":"参数 id 格式不正确"}
+
+### POST on GET-only
+405 application/json
+{"error":"请求方法不支持","message":"接口不支持 POST 请求"}
+
+### GET values Accept xml
+406 application/json
+{"error":"返回格式不支持","message":"接口只能返回 JSON，请把 Accept 设为 application/json 或 */*"}
+
+### GET /error 400 api
+400 application/json
+{"timestamp":"0000-00-00 00:00:00","status":400,"error":"参数错误","path":"/api/nope","message":"请求格式不正确"}
+
+### GET /error 401 api
+401 application/json
+{"timestamp":"0000-00-00 00:00:00","status":401,"error":"未登录","path":"/api/nope","message":"未登录，请先登录"}
+
+### GET /error 403 api
+403 application/json
+{"timestamp":"0000-00-00 00:00:00","status":403,"error":"无权限","path":"/api/nope","message":"没有访问权限"}
+
+### GET /error 404 api
+404 application/json
+{"timestamp":"0000-00-00 00:00:00","status":404,"error":"资源不存在","path":"/api/nope","message":"接口或资源不存在: /api/nope"}
+
+### GET /error 405 api
+405 application/json
+{"timestamp":"0000-00-00 00:00:00","status":405,"error":"请求方法不支持","path":"/api/nope","message":"接口不支持该请求方法"}
+
+### GET /error 500 api
+500 application/json
+{"timestamp":"0000-00-00 00:00:00","status":500,"error":"服务器错误","path":"/api/nope","message":"服务器内部错误，请稍后重试或联系管理员"}
+
+### GET /error 404 api accept html
+404 application/json;charset=UTF-8
+{"path":"/api/nope","error":"资源不存在","message":"接口或资源不存在: /api/nope","timestamp":"0000-00-00 00:00:00","status":404}
+

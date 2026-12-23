@@ -1,0 +1,5 @@
+# 内置测试库（体验用）
+secretKey:
+  existingSecret: opsflow-secret-key
+mysql:
+  enabled: true

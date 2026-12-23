@@ -1,0 +1,121 @@
+# OpsFlow 体验镜像（all-in-one）：一个容器内同时运行 MySQL 8.4 和 OpsFlow，启动即带默认数据和演示数据。
+#
+#   docker build -f Dockerfile.allinone --build-arg OPSFLOW_VERSION="$(cat VERSION)" -t ghcr.io/jiaowc/opsflow-allinone:"$(cat VERSION)" .
+#   docker run -d --name opsflow-allinone -p 8080:8080 ghcr.io/jiaowc/opsflow-allinone:"$(cat VERSION)"
+# 打 v* tag 时由 CI 构建双架构并发布（.github/workflows/ci.yml）
+#   浏览器打开 http://localhost:8080 ，初始账号 admin / admin（首次登录会被要求修改密码）
+#
+# 仅用于体验 / 演示；正式使用请用 docker-compose.yml（应用与数据库分开）或外部 MySQL。
+# 说明见 docs/deployment/DEPLOYMENT.md「体验镜像（all-in-one）」一节。
+
+# JAR_SOURCE：jar 从哪里来
+#   build（默认）：在镜像里用 Maven 编译，源码目录直接 docker build 就能用
+#   prebuilt：用现成的 jar，构建命令加 --build-context opsflow-jar=app/target（目录里要有 opsflow.jar），镜像里不再执行 mvn。
+#             CI 用这种方式：先在 runner 上用 Maven 本地仓库缓存打好 jar，避免在镜像里重新下载全部依赖被 Maven Central 限流（429）
+ARG JAR_SOURCE=build
+
+# ---------- build ----------
+# jar 与 CPU 架构无关：多架构构建时固定在构建机本机架构上编译一次，不走模拟
+FROM --platform=$BUILDPLATFORM maven:3.9.9-eclipse-temurin-17 AS build
+WORKDIR /build
+# Maven 下载遇到 429 / 503 时多重试几次（与 CI 的 test 任务一致）：重试 5 次、间隔 10s 起，只影响下载
+ENV MAVEN_OPTS="-Daether.connector.http.retryHandler.count=5 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503"
+
+COPY pom.xml .
+COPY core/pom.xml core/
+COPY app/pom.xml app/
+# 先拉依赖，源码变更时尽量复用层缓存；下载失败直接报错，不拖到下一步
+RUN mvn -B -q -DskipTests dependency:go-offline
+
+COPY core/src ./core/src
+COPY app/src ./app/src
+RUN mvn -B -q -DskipTests package \
+    && test -f app/target/opsflow.jar
+
+# ---------- prebuilt ----------
+# JAR_SOURCE=prebuilt 时用：opsflow-jar 是构建命令里 --build-context 传入的目录。
+# 默认构建用不到这个阶段，BuildKit 会跳过；JAR_SOURCE=prebuilt 却没传 --build-context 时，opsflow-jar 会被当成镜像名去拉取而失败
+FROM scratch AS prebuilt
+# opsflow-jar 是 --build-context 传入的命名上下文，不是 Dockerfile 里的阶段
+# hadolint ignore=DL3022
+COPY --from=opsflow-jar opsflow.jar /build/app/target/opsflow.jar
+
+# ---------- jar ----------
+# 按 JAR_SOURCE 选上面两个阶段之一（只能引用写在前面的阶段）
+# hadolint ignore=DL3006
+FROM ${JAR_SOURCE} AS jar
+
+# ---------- jre ----------
+FROM eclipse-temurin:17-jre-jammy AS jre
+
+# ---------- mysql ----------
+# 官方 MySQL 镜像（与 docker-compose.yml 用的数据库版本一致）自带约 490MB 的 MySQL Shell，这里用不到，卸掉
+# git-core 供平台执行 git ls-remote 取分支 / Tag（通用 Git 组件，以及 GitLab、GitHub 接口失败时的退回），
+# 来自底镜像自带的 Oracle Linux 官方源，不固定版本（理由同社区版 Dockerfile 的 curl）
+FROM mysql:8.4.13 AS mysql-slim
+# hadolint ignore=DL3041
+RUN rpm -e mysql-shell \
+    && microdnf install -y --nodocs --setopt=install_weak_deps=0 git-core \
+    && microdnf clean all \
+    && git --version \
+    && rm -rf /var/cache/dnf /var/cache/yum /var/lib/mysql/*
+
+# ---------- runtime ----------
+# 在后面的层里删文件不会让镜像变小，所以把瘦身后的文件系统整体拷进空镜像，再放入 JRE 和应用。
+# 这样也不会继承底镜像的 VOLUME /var/lib/mysql（数据目录在 /data/mysql）和 EXPOSE 3306
+FROM scratch
+# hadolint ignore=DL3067
+COPY --from=mysql-slim / /
+# 镜像版本标签；构建时传 --build-arg OPSFLOW_VERSION="$(cat VERSION)"，不传为 dev（只影响标签，程序版本来自 pom）
+ARG OPSFLOW_VERSION=dev
+LABEL maintainer="OpsFlow" \
+      app="opsflow-allinone" \
+      description="OpsFlow 体验镜像：内置 MySQL 与演示数据" \
+      org.opencontainers.image.title="opsflow-allinone" \
+      org.opencontainers.image.description="OpsFlow 体验镜像：内置 MySQL 与演示数据，仅用于体验和演示" \
+      org.opencontainers.image.version="${OPSFLOW_VERSION}" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.source="https://github.com/jiaowc/opsflow"
+
+# mysql 底镜像没有设置 LANG，JVM 会按 ASCII 输出，中文日志变成问号
+ENV JAVA_HOME=/opt/java/openjdk \
+    PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=C.UTF-8 \
+    TZ=Asia/Shanghai \
+    JAVA_OPTS="-Xms256m -Xmx512m" \
+    OPSFLOW_DEMO_DATA=true
+
+COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+
+WORKDIR /app
+
+# 运行用户 opsflow 的 uid/gid 固定为 998（原来由 useradd -r 自动分配，值也是 998；999 已被底镜像的 mysql 用户占用）：
+# 已有数据卷（/data）的属主依赖这个值，换底镜像时不能变
+ARG OPSFLOW_UID=998
+# 数据库文件、应用数据、日志统一放在 /data，挂一个卷即可全部持久化
+RUN groupadd -r -g "${OPSFLOW_UID}" opsflow \
+    && useradd -r -l -u "${OPSFLOW_UID}" -g opsflow -d /app -s /sbin/nologin opsflow \
+    && mkdir -p /data/mysql /data/app /data/logs /app/config \
+    && ln -s /data/app /app/data \
+    && ln -s /data/logs /app/logs \
+    && chown -R opsflow:opsflow /app /data/app /data/logs \
+    && chown mysql:mysql /data/mysql \
+    && java -version
+
+COPY --from=jar /build/app/target/opsflow.jar /app/opsflow.jar
+COPY --chown=opsflow:opsflow config/ /app/config/
+COPY scripts/docker/allinone/mysql.cnf /etc/mysql/conf.d/opsflow.cnf
+COPY scripts/docker/allinone/demo-data.sql /app/demo-data.sql
+COPY scripts/docker/allinone/entrypoint.sh /app/allinone-entrypoint.sh
+RUN chmod 0644 /etc/mysql/conf.d/opsflow.cnf /app/demo-data.sql \
+    && chmod 0755 /app/allinone-entrypoint.sh
+
+VOLUME /data
+EXPOSE 8080
+
+# 首次启动要初始化数据库、建表并导入演示数据，start-period 留得比较宽
+HEALTHCHECK --interval=15s --timeout=5s --start-period=120s --retries=8 \
+  CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/api/health"]
+
+# 以 root 进入 entrypoint：mysqld 降权为 mysql 用户，应用降权为 opsflow 用户
+ENTRYPOINT ["/app/allinone-entrypoint.sh"]

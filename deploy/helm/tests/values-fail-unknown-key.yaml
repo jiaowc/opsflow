@@ -1,0 +1,6 @@
+# 预期渲染失败：schema 不允许未知配置项（防止拼错键名被静默忽略）
+secretKey:
+  existingSecret: opsflow-secret-key
+mysql:
+  enabled: true
+replicaCount: 2

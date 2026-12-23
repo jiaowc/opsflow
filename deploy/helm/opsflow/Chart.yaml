@@ -1,0 +1,17 @@
+apiVersion: v2
+name: opsflow
+description: OpsFlow DevOps 构建发布平台（单副本部署）
+type: application
+# 与应用版本（根目录 VERSION）保持一致：由 scripts/dev/bump-version.sh 和 pom、镜像标签一起改，
+# scripts/dev/check-version.sh 检查（CI 的 lint 每次都跑，tag 时还要求 tag = v<VERSION>）
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/jiaowc/OpsFlow
+sources:
+  - https://github.com/jiaowc/OpsFlow
+keywords:
+  - devops
+  - ci
+  - cd
+  - pipeline
