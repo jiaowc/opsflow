@@ -1670,10 +1670,10 @@ function renderPipelineStageViewHtml(view) {
                     <div class="pipeline-build-meta">${escapeHtml(build.buildTimeText || '-')}</div>
                     <div class="pipeline-build-meta">${escapeHtml(build.totalDurationText || '-')}</div>
                     <div class="pipeline-build-nodes"
-                         title="${t('pipeline.build.ciNode')}: ${escapeHtml(build.buildNodeDisplay || t('pipeline.build.localhost'))} / ${t('pipeline.build.cdNode')}: ${escapeHtml(build.deployNodeDisplay || t('pipeline.build.localhost'))}">
+                         title="${t('pipeline.build.ciNode')}: ${escapeHtml(build.buildNodeDisplay || t('pipeline.build.localhost'))} / ${t('pipeline.build.cdNode')}: ${escapeHtml(build.deployNodeDisplay || '-')}">
                         <span class="pipeline-build-node-label">${t('pipeline.build.ciNode')}:</span> ${escapeHtml(build.buildNodeDisplay || t('pipeline.build.localhost'))}
                         <span class="pipeline-build-node-sep">/</span>
-                        <span class="pipeline-build-node-label">${t('pipeline.build.cdNode')}:</span> ${escapeHtml(build.deployNodeDisplay || t('pipeline.build.localhost'))}
+                        <span class="pipeline-build-node-label">${t('pipeline.build.cdNode')}:</span> ${escapeHtml(build.deployNodeDisplay || '-')}
                     </div>
                     <div class="pipeline-build-creator" title="${escapeHtml(build.creatorName || '-')}">
                         ${escapeHtml(build.creatorName || '-')}

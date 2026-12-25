@@ -103,7 +103,7 @@ class BuildServiceImplRunNowTest {
         assertEquals(BuildStatus.CREATED, response.getStatus());
         verify(pipelineRunService, never()).prepareAndExecuteAsync(any());
         verify(pipelineRunService, never()).assertNoRunningBuild(any(), any());
-        verify(preflight, never()).assertNodesSelected(any());
+        verify(preflight, never()).assertNodesSelected(any(), any(), any());
     }
 
     @Test
@@ -114,7 +114,7 @@ class BuildServiceImplRunNowTest {
         verify(buildJobMapper).insert(saved.capture());
         assertEquals(BuildStatus.PENDING, saved.getValue().getStatus());
         verify(pipelineRunService).assertNoRunningBuild(1L, 10L);
-        verify(preflight).assertNodesSelected(any());
+        verify(preflight).assertNodesSelected(any(), any(), any());
         verify(pipelineRunService).prepareAndExecuteAsync(any());
     }
 

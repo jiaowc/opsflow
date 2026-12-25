@@ -137,7 +137,7 @@ public class PipelineRetryService {
         Env env = PipelineJobSupport.requireExistingEnv(
                 job.getEnvId() != null ? envMapper.selectById(job.getEnvId()) : null, job.getEnvId());
         prodDeployPolicy.checkDirectDeploy(env, ProdDeployPolicy.Trigger.REBUILD);
-        pipelineNodePreflight.assertNodesSelected(pipeline);
+        pipelineNodePreflight.assertNodesSelected(pipeline, env, job.getBuildParameters());
 
         String stepBlocked = stepBlockedReason(job, stages, fromStep, null);
         if (stepBlocked != null) {

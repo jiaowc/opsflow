@@ -849,7 +849,8 @@ const PIPELINE_CD_STEP_TYPES = {
 };
 const PIPELINE_CI_STEP_TYPE_KEYS = Object.keys(PIPELINE_CI_STEP_TYPES);
 
-function renderPipelineNodeSelectOptions(nodeType, selectedValue) {
+/** selectedName：当前节点不在列表里（已删除、列表没取到）时，用它显示保留的那一项 */
+function renderPipelineNodeSelectOptions(nodeType, selectedValue, selectedName) {
     const nodes = (mockNodes || []).filter(n => n.nodeType === nodeType);
     const selectedIds = Array.isArray(selectedValue)
         ? selectedValue.map(v => String(v))
@@ -863,7 +864,24 @@ function renderPipelineNodeSelectOptions(nodeType, selectedValue) {
         const host = n.host ? ` (${n.host})` : '';
         html += `<option value="${n.id}"${selected}>${escapeHtml(n.name)}${escapeHtml(host)}</option>`;
     });
+    selectedIds.filter(id => !nodes.some(n => String(n.id) === id)).forEach(id => {
+        html += keptOptionHtml(id, selectedName || t('common.optionMissing', { name: '#' + id }), selectedName ? 'unlisted' : 'missing');
+    });
     return html;
+}
+
+/**
+ * 「部署节点」：在哪里执行由目标集群的连接方式决定，新建和没选过的模版不显示；
+ * 已经选了的继续显示（未设置连接方式的老集群还在用），可以改选或清空。
+ */
+function pipelineDeployNodeFieldHtml(pipeline) {
+    if (pipeline.deployNodeId == null) return '';
+    return `
+            <div class="form-item">
+                <label>${t('system.pipeline.deployNode')}</label>
+                <select name="deployNodeId">${renderPipelineNodeSelectOptions('deploy', pipeline.deployNodeId, pipeline.deployNodeName)}</select>
+                <small style="color:var(--text-3);display:block;margin-top:4px;">${t('system.pipeline.deployNodeHint')}</small>
+            </div>`;
 }
 
 function getPipelineNodeMultiSelectState(pipeline) {
@@ -1028,12 +1046,7 @@ function buildPipelineNodeSectionHtml(pipeline) {
             </div>
         </div>
         <div style="border: 1px solid #bbf7d0; border-radius: 6px; padding: 16px; background: #f0fdf4;">
-            <h4 style="margin: 0 0 12px 0; color: #15803d;">${t('system.pipeline.cdPhase')}</h4>
-            <div class="form-item">
-                <label>${t('system.pipeline.deployNode')}</label>
-                <select name="deployNodeId">${renderPipelineNodeSelectOptions('deploy', pipeline.deployNodeId)}</select>
-                <small style="color:var(--text-3);display:block;margin-top:4px;">${t('system.pipeline.deployNodeHint')}</small>
-            </div>
+            <h4 style="margin: 0 0 12px 0; color: #15803d;">${t('system.pipeline.cdPhase')}</h4>${pipelineDeployNodeFieldHtml(pipeline)}
             <div class="form-item">
                 <label style="display:flex;justify-content:space-between;align-items:center;">
                     <span>${t('system.pipeline.cdSteps')}</span>
@@ -1120,10 +1133,6 @@ function collectPipelineFormData(form) {
 
     if (hasCi && !buildNodeIds.length) {
         notify(t('system.pipeline.msg.buildNodeRequired'));
-        return null;
-    }
-    if (hasCd && !deployNodeId) {
-        notify(t('system.pipeline.msg.deployNodeRequired'));
         return null;
     }
 
@@ -1297,7 +1306,7 @@ function formatPipelineFlowHtml(buildNodeName, deployNodeName, ciSteps, cdSteps,
                 <div class="pipeline-flow-track pipeline-flow-cd">
                     <div class="pipeline-flow-track-header">
                         <span class="pipeline-flow-badge pipeline-flow-badge-cd">CD</span>
-                        <span class="pipeline-flow-node" title="${t('system.pipeline.flowDeployNode')}">${escapeHtml(deployNodeName || '-')}</span>
+                        <span class="pipeline-flow-node" title="${deployNodeName ? t('system.pipeline.flowDeployNode') : t('system.pipeline.flowByClusterHint')}">${escapeHtml(deployNodeName || t('system.pipeline.flowByCluster'))}</span>
                     </div>
                     <div class="pipeline-flow-track-steps">${/* html-safe: 函数内已转义 */ formatPipelineStepsInline(cdSteps, 'cd')}</div>
                 </div>`;

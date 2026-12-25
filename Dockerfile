@@ -40,6 +40,14 @@ COPY --from=opsflow-jar opsflow.jar /build/app/target/opsflow.jar
 # hadolint ignore=DL3006
 FROM ${JAR_SOURCE} AS jar
 
+# ---------- kubectl ----------
+# 平台直连 K8s 集群时在本机执行 kubectl。版本和 sha256 写在 install-kubectl.sh 里，核对不过就构建失败
+# 在构建机本机架构上下载目标架构的文件，不走模拟
+FROM --platform=$BUILDPLATFORM eclipse-temurin:17-jre-jammy AS kubectl
+ARG TARGETARCH
+COPY scripts/docker/install-kubectl.sh /tmp/install-kubectl.sh
+RUN bash /tmp/install-kubectl.sh "${TARGETARCH}" /usr/local/bin/kubectl
+
 # ---------- runtime ----------
 FROM eclipse-temurin:17-jre-jammy
 # 镜像版本标签；构建时传 --build-arg OPSFLOW_VERSION="$(cat VERSION)"，不传为 dev（只影响标签，程序版本来自 pom）
@@ -69,6 +77,7 @@ RUN apt-get update \
     && useradd -r -l -u "${OPSFLOW_UID}" -g opsflow -d /app -s /sbin/nologin opsflow \
     && chown -R opsflow:opsflow /app
 
+COPY --from=kubectl /usr/local/bin/kubectl /usr/local/bin/kubectl
 COPY --from=jar /build/app/target/opsflow.jar /app/opsflow.jar
 COPY --chown=opsflow:opsflow config/ /app/config/
 COPY scripts/docker/entrypoint.sh /app/docker-entrypoint.sh

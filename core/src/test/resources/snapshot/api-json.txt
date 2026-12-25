@@ -72,11 +72,11 @@
 
 ### GET com.opsflow.api.dto.ClusterDTO full
 200 application/json
-{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"credentialName":"credentialName-7"}
+{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"credentialName":"credentialName-7","connectMode":"connectMode-8","proxyNodeId":1009,"proxyNodeName":"proxyNodeName-10"}
 
 ### GET com.opsflow.api.dto.ClusterDTO empty
 200 application/json
-{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"credentialName":null}
+{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"credentialName":null,"connectMode":null,"proxyNodeId":null,"proxyNodeName":null}
 
 ### GET com.opsflow.api.dto.ComponentDTO full
 200 application/json
@@ -440,11 +440,11 @@
 
 ### GET com.opsflow.dao.model.Cluster full
 200 application/json
-{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
+{"id":1001,"name":"name-2","server":"server-3","status":4,"description":"description-5","credentialId":1006,"connectMode":"connectMode-7","proxyNodeId":1008,"createTime":"2026-01-02T03:04:05.12","updateTime":"2026-01-02T03:04:05.12"}
 
 ### GET com.opsflow.dao.model.Cluster empty
 200 application/json
-{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"createTime":null,"updateTime":null}
+{"id":null,"name":null,"server":null,"status":null,"description":null,"credentialId":null,"connectMode":null,"proxyNodeId":null,"createTime":null,"updateTime":null}
 
 ### GET com.opsflow.dao.model.Component full
 200 application/json

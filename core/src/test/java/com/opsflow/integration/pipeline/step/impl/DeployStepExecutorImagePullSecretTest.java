@@ -1,6 +1,7 @@
 package com.opsflow.integration.pipeline.step.impl;
 
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.integration.pipeline.PipelineExecutionContext;
 import com.opsflow.integration.pipeline.step.StepExecutionResult;
@@ -47,7 +48,7 @@ class DeployStepExecutorImagePullSecretTest {
         nodeCommandHelper = MockInjector.field(executor, "nodeCommandHelper");
         K8sCredentialService credentials = MockInjector.field(executor, "k8sCredentialService");
         when(credentials.buildRemoteKubeconfigSetup(any(), any(), any())).thenReturn("");
-        when(nodeCommandHelper.resolveDeployNodeId(any())).thenReturn(5L);
+        when(nodeCommandHelper.resolveDeployTarget(any())).thenReturn(DeployTarget.of(null, 5L));
         when(nodeCommandHelper.describeDeployNode(any())).thenReturn("deploy-1");
         when(nodeCommandHelper.runOnDeployNode(any(), anyString())).thenReturn(ok(""));
     }

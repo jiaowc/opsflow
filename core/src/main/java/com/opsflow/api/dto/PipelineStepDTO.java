@@ -41,6 +41,11 @@ public class PipelineStepDTO {
      * 指定的节点ID（当nodeSelection为specific时使用）
      */
     private Long nodeId;
+
+    /** 步骤是否单独指定了节点 */
+    public boolean specifiesNode() {
+        return "specific".equalsIgnoreCase(nodeSelection) && nodeId != null;
+    }
     
     /**
      * 步骤参数（键值对）

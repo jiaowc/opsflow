@@ -181,7 +181,7 @@ class PipelineRetryServiceTest {
         verify(projectAccessService).assertCanOperateService(1L);
         verify(support).assertNoRunningBuild(1L, 10L);
         verify(prodDeployPolicy).checkDirectDeploy(env, ProdDeployPolicy.Trigger.REBUILD);
-        verify(preflight).assertNodesSelected(pipeline);
+        verify(preflight).assertNodesSelected(eq(pipeline), any(), any());
     }
 
     @Test

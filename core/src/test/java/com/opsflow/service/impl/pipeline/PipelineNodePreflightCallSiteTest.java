@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,7 +61,7 @@ class PipelineNodePreflightCallSiteTest {
         pipeline.setStatus(1);
         when(pipelineMapper.selectById(5L)).thenReturn(pipeline);
         doThrow(new BusinessException("流水线模版「backend-pipeline」没有选择构建节点"))
-                .when(preflight).assertNodesSelected(pipeline);
+                .when(preflight).assertNodesSelected(eq(pipeline), any(Env.class), any());
     }
 
     @Test
@@ -74,7 +75,7 @@ class PipelineNodePreflightCallSiteTest {
     void webhookStillCreatesTheBuildRecord() {
         assertDoesNotThrow(() -> rebuild.rebuildForWebhook(30L, "webhook"));
 
-        verify(preflight, never()).assertNodesSelected(any());
+        verify(preflight, never()).assertNodesSelected(any(), any(), any());
         verify(buildJobMapper).insert(any(BuildJob.class));
     }
 }

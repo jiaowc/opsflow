@@ -6,7 +6,7 @@
 
 | 方式 | 需要准备 | 数据库 | 是否适合生产 |
 |---|---|---|---|
-| [① jar 包](#jar-包) | Java 17 或更高版本、git | 自己的 MySQL | 适合 |
+| [① jar 包](#jar-包) | Java 17 或更高版本、git；直连 K8s 集群时还要 kubectl | 自己的 MySQL | 适合 |
 | [② docker 单服务](#docker-单服务) | Docker | 自己的 MySQL | 适合 |
 | [③ docker-compose 一体](#docker-compose-一体) | Docker + Compose V2 | Compose 自带一个 MySQL 容器 | 适合，单机部署推荐 |
 | [④ 体验镜像](#体验镜像all-in-one) | Docker | 容器内置 MySQL，带演示数据 | **不适合**：库和程序在同一个容器里，不能分开升级、备份和扩容 |
@@ -34,17 +34,26 @@
 
 Helm chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致，用于 ⑤。
 
+### 直连 K8s 集群
+
+集群的连接方式是「直连」时，平台在自己所在的机器或容器里执行 `kubectl`：
+
+- **容器方式（②～⑤ 和离线安装包）**：镜像已自带 kubectl 1.37.4，不用另外安装。
+- **jar 包方式**：需要自己在运行平台的机器上装 `kubectl`，并保证启动平台的用户在 `PATH` 里能找到它（用 `kubectl version --client` 确认），安装方法见 [Kubernetes 官方文档](https://kubernetes.io/zh-cn/docs/tasks/tools/install-kubectl-linux/)。
+- **版本**：`kubectl` 官方支持和集群相差 1 个小版本，自带的 1.37 对应 1.36～1.38 的集群。集群版本差得更多时，在集群上改用「通过代理节点」，选一台装了对应版本 `kubectl` 的机器。
+- **容器里的 `127.0.0.1` 是容器自己。** kubeconfig 的 `server` 写成 `https://127.0.0.1:6443` 或 `localhost` 时，容器里连不上集群，要改成容器能访问的地址（如 API Server 的内网 IP 或域名）。这个地址还要在 API Server 证书的有效名称里，否则会报 `x509` 证书错误。kind、minikube、k3s 默认生成的 kubeconfig 通常就是 `127.0.0.1`。
+
 ### 镜像标签
 
-版本号规则：只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0），每个 `x.y.0` 是该系列的第一个版本。
+版本号规则：只修 bug 升末位（1.1.1、1.1.2…），加新功能或有不兼容改动升中位（1.2.0），每个 `x.y.0` 是该系列的第一个版本。
 
 | 标签 | 内容 | 适合 |
 |---|---|---|
-| `1.0`（系列标签） | 1.0 系列的最新修复版，只收 bug 修复，不带新功能 | 正式环境，想自动拿到修复又不想被新功能打扰 |
-| `1.0.0`（具体版本） | 固定不变 | 正式环境，每次升级都自己决定、先看升级说明 |
+| `1.1`（系列标签） | 1.1 系列的最新修复版，只收 bug 修复，不带新功能 | 正式环境，想自动拿到修复又不想被新功能打扰 |
+| `1.1.0`（具体版本） | 固定不变 | 正式环境，每次升级都自己决定、先看升级说明 |
 | `latest` | 最新发布的版本，可能是新系列（含新功能和行为变化） | 体验、试新功能 |
 
-只维护最新版本：发布 1.1.0 之后，`1.0` 标签不再更新，1.0 系列里发现的问题只在新版本里修复，需要升级到新系列才能拿到。升到新系列（如 1.1 → 1.2）前先看 [升级说明](../UPGRADE.md)，按下文「升级」备份后再换版本。
+只维护最新版本：发布 1.2.0 之后，`1.1` 标签不再更新，1.1 系列里发现的问题只在新版本里修复，需要升级到新系列才能拿到。升到新系列（如 1.1 → 1.2）前先看 [升级说明](../UPGRADE.md)，按下文「升级」备份后再换版本。
 
 ---
 
@@ -92,10 +101,10 @@ spring:
 
 ## jar 包
 
-部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。
+部署目录里是程序 `opsflow.jar`、启停脚本 `opsflow.sh` 和配置 `config/application.yml`。机器上需要 Java 17 或更高版本（JRE 即可）和 `git`（加载服务分支 / Tag 时平台在本机执行 `git ls-remote`，没有会报 `Cannot run program "git"`；如 `apt install git`、`dnf install git-core`），有 `curl` 时脚本会等健康检查通过再返回。容器方式的镜像里已自带 git。要直连 K8s 集群时还要装 `kubectl`，见上文 [直连 K8s 集群](#直连-k8s-集群)。
 
 ```bash
-tar xzf opsflow-1.0.0.tar.gz && cd opsflow-1.0.0
+tar xzf opsflow-1.1.0.tar.gz && cd opsflow-1.1.0
 vi config/application.yml     # 改数据库连接，见上一节
 chmod 600 config/application.yml
 ./opsflow.sh start
@@ -124,7 +133,7 @@ chmod 600 config/application.yml
 只跑程序容器，连接已有的 MySQL。部署目录里是启停脚本 `opsflow-docker.sh` 和配置 `config/application.yml`（和 jar 包是同一份配置）。
 
 ```bash
-tar xzf opsflow-docker-1.0.0.tar.gz && cd opsflow-docker-1.0.0
+tar xzf opsflow-docker-1.1.0.tar.gz && cd opsflow-docker-1.1.0
 vi config/application.yml     # 改数据库连接
 chmod 600 config/application.yml
 ./opsflow-docker.sh start
@@ -150,11 +159,11 @@ chmod 600 config/application.yml
 
 ```bash
 # 能联网的机器（版本号和部署包一致）
-docker pull ghcr.io/jiaowc/opsflow:1.0.0
-docker save -o opsflow-1.0.0.tar ghcr.io/jiaowc/opsflow:1.0.0
+docker pull ghcr.io/jiaowc/opsflow:1.1.0
+docker save -o opsflow-1.1.0.tar ghcr.io/jiaowc/opsflow:1.1.0
 
 # 服务器：解压部署包、改好配置后
-mkdir -p images && cp /path/to/opsflow-1.0.0.tar images/
+mkdir -p images && cp /path/to/opsflow-1.1.0.tar images/
 ./opsflow-docker.sh install
 ```
 
@@ -169,7 +178,7 @@ mkdir -p images && cp /path/to/opsflow-1.0.0.tar images/
 一条命令拉起 **MySQL + OpsFlow** 两个容器，适合单机部署。需要 Docker Engine 20+（或 Docker Desktop）带 Compose V2，建议可用内存 ≥ 2GB。
 
 ```bash
-tar xzf opsflow-compose-1.0.0.tar.gz && cd opsflow-compose-1.0.0
+tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
 cp env.example .env && chmod 600 .env
 vi .env                       # 改两个数据库密码，必须在第一次启动前改
 docker compose up -d
@@ -254,8 +263,8 @@ SELECT user, host, plugin FROM mysql.user WHERE user IN (\"root\", \"opsflow\");
 
 ```bash
 # 以 Docker Compose 单机为例：在能联网的机器上下载包和同名 .sha256，拷到服务器后
-sha256sum -c opsflow-offline-1.0.0-linux-amd64.tar.gz.sha256
-tar xzf opsflow-offline-1.0.0-linux-amd64.tar.gz && cd opsflow-offline-1.0.0-linux-amd64
+sha256sum -c opsflow-offline-1.1.0-linux-amd64.tar.gz.sha256
+tar xzf opsflow-offline-1.1.0-linux-amd64.tar.gz && cd opsflow-offline-1.1.0-linux-amd64
 sudo ./install.sh             # 可选 --dir /opt/opsflow --port 8080 --bind 0.0.0.0
 ```
 
@@ -332,7 +341,7 @@ docker exec -it opsflow-allinone mysql opsflow
 
 ## Kubernetes（Helm）
 
-chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.0.0`。
+chart 发布在 `oci://ghcr.io/jiaowc/charts/opsflow`，版本号和程序版本一致（每个版本的 Releases 页面也附了同一个 chart 包 `opsflow-<版本>.tgz`），源码在 [deploy/helm/opsflow](../../deploy/helm/opsflow/)，全部配置项见 chart 的 [README](../../deploy/helm/opsflow/README.md)。下面的 `<版本>` 换成要安装的版本号，如 `1.1.0`。
 
 ### 限制与要求
 
@@ -663,4 +672,5 @@ kubectl -n opsflow rollout status deployment/opsflow --timeout=10m
 | `scripts/release/lib-release.sh` | 打包脚本共用的函数（替换默认镜像） |
 | `Dockerfile` | 程序镜像，多阶段构建（JDK 17 编译 + JRE 17 运行）。默认在镜像里编译；传 `--build-arg JAR_SOURCE=prebuilt --build-context opsflow-jar=app/target` 时直接用本机打好的 jar（CI 的做法） |
 | `Dockerfile.allinone`、`docker-compose.allinone.yml`、`scripts/docker/allinone/` | 体验镜像 |
+| `scripts/docker/install-kubectl.sh` | 构建镜像时下载 kubectl 并核对 sha256，版本和校验值只写在这里 |
 | `docker-compose.yml` | 开发用：从源码构建程序镜像，连同 MySQL 一起启动 |

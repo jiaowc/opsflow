@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -61,6 +62,9 @@ public class NodeCommandHelper {
     @Autowired
     private SshClient sshClient;
 
+    @Autowired
+    private DirectKubectlRunner directKubectlRunner;
+
     /**
      * 流水线模版没选构建 / 部署节点时，是否在平台本机执行（旧行为）。默认 false：直接失败并提示去模版里选节点
      */
@@ -80,31 +84,48 @@ public class NodeCommandHelper {
      * 步骤单独指定了节点（options.nodeId）时，构建、部署都用它。
      */
     public String missingNodeMessage(PipelineExecutionContext context, Set<PipelineNodeKind> kinds) {
-        if (allowLocalExecution || kinds == null || kinds.isEmpty()) {
+        if (kinds == null || kinds.isEmpty()) {
             return null;
         }
-        for (PipelineNodeKind kind : PipelineNodeKind.values()) {
-            if (kinds.contains(kind) && resolveNodeId(context, kind) == null) {
-                return missingNodeMessage(pipelineNameOf(context), kind);
-            }
+        if (kinds.contains(PipelineNodeKind.BUILD) && !allowLocalExecution && resolveBuildNodeId(context) == null) {
+            return missingNodeMessage(pipelineNameOf(context), PipelineNodeKind.BUILD);
         }
-        return null;
+        return kinds.contains(PipelineNodeKind.DEPLOY) ? missingDeployTargetMessage(context) : null;
+    }
+
+    private String missingDeployTargetMessage(PipelineExecutionContext context) {
+        DeployTarget target = resolveDeployTarget(context);
+        // 集群设置了连接方式就按它执行，不因为 allow-local-execution 改在本机
+        return target.isNone() && (target.isClusterManaged() || !allowLocalExecution)
+                ? missingDeployTargetMessage(pipelineNameOf(context), target) : null;
+    }
+
+    /** 没有配置部署类命令在哪里执行时的提示；手动运行前的预检查、实例查看也用这段文字 */
+    public static String missingDeployTargetMessage(String pipelineName, DeployTarget target) {
+        String cluster = target.getClusterName() != null ? "集群「" + target.getClusterName() + "」" : null;
+        if (target.isClusterManaged()) {
+            return cluster + "的连接方式是「通过代理节点」，但没有选择代理节点。请到「集群管理」编辑该集群后重试";
+        }
+        if (cluster == null) {
+            return missingNodeMessage(pipelineName, PipelineNodeKind.DEPLOY);
+        }
+        return templateLabel(pipelineName) + "没有选择部署节点，" + cluster + "也没有设置连接方式。"
+                + "请到「集群管理」编辑该集群，把连接方式设为「直连」或「通过代理节点」后重试";
     }
 
     /** 模版缺某类节点时的提示；手动运行前的预检查也用这段文字 */
     public static String missingNodeMessage(String pipelineName, PipelineNodeKind kind) {
-        String template = pipelineName != null && !pipelineName.trim().isEmpty()
-                ? "流水线模版「" + pipelineName.trim() + "」" : "流水线模版";
-        return template + "没有选择" + kind.label() + "节点，不会在平台本机执行。"
+        return templateLabel(pipelineName) + "没有选择" + kind.label() + "节点，不会在平台本机执行。"
                 + "请到「CI/CD 配置 → 流水线模版」编辑该模版，选择" + kind.label() + "节点后重试";
+    }
+
+    private static String templateLabel(String pipelineName) {
+        return pipelineName != null && !pipelineName.trim().isEmpty()
+                ? "流水线模版「" + pipelineName.trim() + "」" : "流水线模版";
     }
 
     private static String pipelineNameOf(PipelineExecutionContext context) {
         return context != null && context.getOptions() != null ? context.getOptions().getPipelineName() : null;
-    }
-
-    private Long resolveNodeId(PipelineExecutionContext context, PipelineNodeKind kind) {
-        return kind == PipelineNodeKind.BUILD ? resolveBuildNodeId(context) : resolveDeployNodeId(context);
     }
 
     public CommandResult runOnBuildNode(PipelineExecutionContext context, String command) {
@@ -142,12 +163,15 @@ public class NodeCommandHelper {
                                      String command, String workDir, boolean streamToStageLog,
                                      java.util.Collection<String> secrets) {
         boolean masking = secrets != null && !secrets.isEmpty();
-        Long nodeId = resolveNodeId(context, kind);
         String nodeKind = kind.label();
-        if (nodeId == null && !allowLocalExecution) {
-            log.warn("流水线模版没有选择{}节点，不在平台本机执行", nodeKind);
-            return CommandResult.fromSsh(SshCommandResult.fail(missingNodeMessage(pipelineNameOf(context), kind)));
+        String missingNode = missingNodeMessage(context, EnumSet.of(kind));
+        if (missingNode != null) {
+            log.warn("没有选择{}节点，不在平台本机执行", nodeKind);
+            return CommandResult.fromSsh(SshCommandResult.fail(missingNode));
         }
+        // 只有部署类命令才可能直连：构建步骤不会因为集群直连而在本机执行
+        DeployTarget deployTarget = kind == PipelineNodeKind.DEPLOY ? resolveDeployTarget(context) : null;
+        Long nodeId = deployTarget != null ? deployTarget.getNodeId() : resolveBuildNodeId(context);
         int commandTimeoutMs = resolveCommandTimeoutMs(context);
         Consumer<String> lineListener = streamToStageLog ? lineListenerOf(context) : null;
         if (masking && lineListener != null) {
@@ -173,6 +197,10 @@ public class NodeCommandHelper {
                 log.warn("{}节点已被删除，不在本机执行: nodeId={}", nodeKind, nodeId);
                 return CommandResult.fromSsh(SshCommandResult.fail(deletedNodeMessage(nodeKind, nodeId)));
             }
+        }
+        if (deployTarget != null && deployTarget.isDirect()) {
+            result = directKubectlRunner.runOnCluster(deployTarget.getClusterId(), deployTarget.getClusterName(),
+                command, commandTimeoutMs, lineListener, keepHead, keepTail);
         }
         if (result == null) {
             log.info("未配置{}节点，按 opsflow.pipeline.allow-local-execution 在本地执行命令", nodeKind);
@@ -233,14 +261,15 @@ public class NodeCommandHelper {
         return null;
     }
 
-    public Long resolveDeployNodeId(PipelineExecutionContext context) {
-        if (context.getOptions() == null) {
-            return null;
+    /** 当前步骤的部署类命令在哪里执行 */
+    public DeployTarget resolveDeployTarget(PipelineExecutionContext context) {
+        PipelineExecutionContext.ExecutionOptions options = context.getOptions();
+        if (options == null) {
+            return DeployTarget.of(null, null);
         }
-        if (context.getOptions().getNodeId() != null) {
-            return context.getOptions().getNodeId();
-        }
-        return context.getOptions().getDeployNodeId();
+        DeployTarget target = options.getDeployTarget() != null
+                ? options.getDeployTarget() : DeployTarget.of(null, options.getDeployNodeId());
+        return target.withStepNode(options.getNodeId());
     }
 
     public String describeBuildNode(PipelineExecutionContext context) {
@@ -248,7 +277,9 @@ public class NodeCommandHelper {
     }
 
     public String describeDeployNode(PipelineExecutionContext context) {
-        return describeNode(resolveDeployNodeId(context), noNodeDescription(PipelineNodeKind.DEPLOY));
+        DeployTarget target = resolveDeployTarget(context);
+        return target.isDirect() ? target.describeDirect()
+                : describeNode(target.getNodeId(), noNodeDescription(PipelineNodeKind.DEPLOY));
     }
 
     private String noNodeDescription(PipelineNodeKind kind) {
@@ -323,14 +354,20 @@ public class NodeCommandHelper {
 
     private CommandResult runLocal(String command, String workDir, int commandTimeoutMs,
                                    Consumer<String> lineListener, int keepHeadBytes, int keepTailBytes) {
+        ProcessBuilder processBuilder = new ProcessBuilder("/bin/sh", "-c", command);
+        if (workDir != null && !workDir.isEmpty()) {
+            processBuilder.directory(new File(workDir));
+        }
+        return runProcess(processBuilder, commandTimeoutMs, lineListener, keepHeadBytes, keepTailBytes);
+    }
+
+    /** 启动本机进程并等它结束；超时或线程被中断时杀掉整棵进程树后才返回 */
+    static CommandResult runProcess(ProcessBuilder processBuilder, int commandTimeoutMs,
+                                    Consumer<String> lineListener, int keepHeadBytes, int keepTailBytes) {
         CommandResult result = new CommandResult();
         Process process = null;
         Thread outputReader = null;
         try {
-            ProcessBuilder processBuilder = new ProcessBuilder("/bin/sh", "-c", command);
-            if (workDir != null && !workDir.isEmpty()) {
-                processBuilder.directory(new File(workDir));
-            }
             processBuilder.redirectErrorStream(true);
             process = processBuilder.start();
 
@@ -546,6 +583,8 @@ public class NodeCommandHelper {
         private int exitCode;
         private String output;
         private String errorMessage;
+        /** 直连时连不上集群，后面的命令没有执行；原因见 errorMessage */
+        private boolean clusterUnreachable;
 
         public static CommandResult fromSsh(SshCommandResult sshResult) {
             CommandResult result = new CommandResult();

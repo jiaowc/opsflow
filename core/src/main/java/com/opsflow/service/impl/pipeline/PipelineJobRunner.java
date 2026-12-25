@@ -86,6 +86,9 @@ public class PipelineJobRunner {
     private BuildNodeSelector nodeSelector;
 
     @Autowired
+    private DeployTargetResolver deployTargetResolver;
+
+    @Autowired
     private PipelineNotifyService pipelineNotifyService;
 
     /**
@@ -333,7 +336,8 @@ public class PipelineJobRunner {
      *       供 render_template 等步骤的 {@code ${port}} / {@code ${servicePort}} 占位符；</li>
      *   <li><b>clusterId</b>：环境默认 clusterId，可被 {@code buildParameters.clusterId} 覆盖（CD 指定集群）；</li>
      *   <li><b>构建/部署节点选择</b>：{@link BuildNodeSelector#selectBuildNodeId} 从 Pipeline 的 buildNodeIds 中按负载选一台，
-     *       写入 {@code options.buildNodeId}；{@code options.deployNodeId} 取自 Pipeline.deployNodeId；
+     *       写入 {@code options.buildNodeId}；{@code options.deployNodeId} 取自 Pipeline.deployNodeId，
+     *       {@code options.deployTarget} 是算上集群连接方式后的部署执行位置（每次执行取当前配置）；
      *       选中节点的 workDir 写入 {@code parameters.workspaceBase}。</li>
      * </ul>
      * {@code buildParameters} 中其余键值也会合并进 {@code parameters}（不覆盖已有键），供后续步骤读取。
@@ -392,15 +396,7 @@ public class PipelineJobRunner {
         PipelineExecutionContext.EnvironmentInfo envInfo = new PipelineExecutionContext.EnvironmentInfo();
         envInfo.setId(env.getId());
         envInfo.setName(env.getName());
-        Long clusterId = env.getClusterId();
-        String overrideCluster = support.firstNonEmpty(extraParams.get("clusterId"), null);
-        if (overrideCluster != null) {
-            try {
-                clusterId = Long.parseLong(overrideCluster.trim());
-            } catch (NumberFormatException ignore) {
-            }
-        }
-        envInfo.setClusterId(clusterId);
+        envInfo.setClusterId(deployTargetResolver.effectiveClusterId(env, buildJob.getBuildParameters()));
         String namespace = support.firstNonEmpty(extraParams.get("k8sNamespace"), env.getK8sNamespace());
         envInfo.setK8sNamespace(namespace);
         envInfo.setImageNamespace(env.getImageNamespace());
@@ -460,6 +456,7 @@ public class PipelineJobRunner {
         if (pipeline != null) {
             options.setBuildNodeId(selectedBuildNodeId);
             options.setDeployNodeId(pipeline.getDeployNodeId());
+            options.setDeployTarget(deployTargetResolver.resolve(env, buildJob.getBuildParameters(), pipeline));
             options.setPipelineName(pipeline.getName());
         }
         context.setOptions(options);

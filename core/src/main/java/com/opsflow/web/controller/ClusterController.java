@@ -6,12 +6,16 @@ import com.opsflow.api.dto.ClusterCheckRequest;
 import com.opsflow.common.exception.NotFoundException;
 import com.opsflow.api.dto.ClusterCheckResultDTO;
 import com.opsflow.api.dto.ClusterDTO;
+import com.opsflow.common.exception.BusinessException;
+import com.opsflow.dao.mapper.BuildNodeMapper;
 import com.opsflow.dao.mapper.ClusterMapper;
 import com.opsflow.dao.mapper.CredentialMapper;
 import com.opsflow.dao.mapper.EnvMapper;
+import com.opsflow.dao.model.BuildNode;
 import com.opsflow.dao.model.Cluster;
 import com.opsflow.dao.model.Credential;
 import com.opsflow.dao.model.Env;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.service.ClusterConnectivityService;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +43,9 @@ public class ClusterController {
     private CredentialMapper credentialMapper;
 
     @Autowired
+    private BuildNodeMapper buildNodeMapper;
+
+    @Autowired
     private ClusterConnectivityService clusterConnectivityService;
 
     @RequiresPermission("cluster:manage")
@@ -49,6 +56,8 @@ public class ClusterController {
         BeanUtils.copyProperties(request, cluster);
         cluster.setName(request.getName().trim());
         applyCredential(cluster, request.getCredentialId());
+        applyConnectMode(cluster, request.getConnectMode() != null ? request.getConnectMode() : DeployTarget.MODE_DIRECT,
+                request.getProxyNodeId());
         cluster.setStatus(cluster.getStatus() == null ? 1 : cluster.getStatus());
         cluster.setCreateTime(LocalDateTime.now());
         cluster.setUpdateTime(LocalDateTime.now());
@@ -85,11 +94,16 @@ public class ClusterController {
 
         // 名称没带表示不改，带了空值拒绝
         String name = RequiredFields.optionalText(request.getName(), "集群名称");
-        BeanUtils.copyProperties(request, cluster, "id", "createTime", "credentialId", "name");
+        BeanUtils.copyProperties(request, cluster, "id", "createTime", "credentialId", "name",
+                "connectMode", "proxyNodeId");
         if (name != null) {
             cluster.setName(name);
         }
         applyCredential(cluster, request.getCredentialId());
+        // 没带 connectMode 表示连接方式和代理节点都不改；带了 null 表示改回未设置
+        if (request.connectModeProvided()) {
+            applyConnectMode(cluster, request.getConnectMode(), request.getProxyNodeId());
+        }
         cluster.setUpdateTime(LocalDateTime.now());
         clusterMapper.updateById(cluster);
 
@@ -130,6 +144,28 @@ public class ClusterController {
         return clusterConnectivityService.check(id, nodeId);
     }
 
+    /** 只有「通过代理节点」才保存代理节点，其他方式一律清空 */
+    private void applyConnectMode(Cluster cluster, String connectMode, Long proxyNodeId) {
+        boolean proxy = DeployTarget.MODE_PROXY.equals(connectMode);
+        if (connectMode != null && !proxy && !DeployTarget.MODE_DIRECT.equals(connectMode)) {
+            throw new BusinessException("连接方式只能是 direct（直连）或 proxy（通过代理节点）");
+        }
+        if (proxy) {
+            if (proxyNodeId == null) {
+                throw new BusinessException("连接方式为「通过代理节点」时必须选择代理节点");
+            }
+            BuildNode node = buildNodeMapper.selectById(proxyNodeId);
+            if (node == null) {
+                throw new BusinessException("代理节点不存在");
+            }
+            if (!"deploy".equals(node.getNodeType())) {
+                throw new BusinessException("代理节点只能选部署节点");
+            }
+        }
+        cluster.setConnectMode(connectMode);
+        cluster.setProxyNodeId(proxy ? proxyNodeId : null);
+    }
+
     private void applyCredential(Cluster cluster, Long credentialId) {
         cluster.setCredentialId(credentialId);
         if (credentialId == null) {
@@ -155,6 +191,10 @@ public class ClusterController {
             if (credential != null) {
                 dto.setCredentialName(credential.getName());
             }
+        }
+        if (cluster.getProxyNodeId() != null) {
+            BuildNode node = buildNodeMapper.selectById(cluster.getProxyNodeId());
+            dto.setProxyNodeName(node != null ? node.getName() : null);
         }
         return dto;
     }

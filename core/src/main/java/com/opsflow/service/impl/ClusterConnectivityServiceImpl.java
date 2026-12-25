@@ -9,6 +9,7 @@ import com.opsflow.dao.mapper.ClusterMapper;
 import com.opsflow.dao.model.BuildNode;
 import com.opsflow.dao.model.Cluster;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DirectKubectlRunner;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.service.ClusterConnectivityService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 @Service
 public class ClusterConnectivityServiceImpl implements ClusterConnectivityService {
@@ -33,6 +35,9 @@ public class ClusterConnectivityServiceImpl implements ClusterConnectivityServic
 
     @Autowired
     private NodeCommandHelper nodeCommandHelper;
+
+    @Autowired
+    private DirectKubectlRunner directKubectlRunner;
 
     @Override
     public ClusterCheckResultDTO check(Long clusterId, Long proxyNodeId) {
@@ -61,7 +66,10 @@ public class ClusterConnectivityServiceImpl implements ClusterConnectivityServic
 
         List<ClusterCheckItemDTO> items = result.getItems();
 
-        String kubeconfig = k8sCredentialService.resolveKubeconfigContent(clusterId, null);
+        // 本机执行，或集群设置了连接方式时，部署只用集群自己的 kubeconfig，检测也按同样的来
+        String kubeconfig = proxyNodeId == null || cluster.getConnectMode() != null
+                ? k8sCredentialService.resolveFromCluster(clusterId)
+                : k8sCredentialService.resolveKubeconfigContent(clusterId, null);
         ClusterCheckItemDTO kubeItem = new ClusterCheckItemDTO();
         kubeItem.setKey("kubeconfig");
         kubeItem.setName("Kubeconfig 配置");
@@ -80,34 +88,44 @@ public class ClusterConnectivityServiceImpl implements ClusterConnectivityServic
         items.add(kubeItem);
 
         String sessionKey = "cluster-check-" + clusterId + "-" + System.currentTimeMillis();
-        String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(sessionKey, clusterId, null);
+        String kubeSetup = proxyNodeId != null
+                ? k8sCredentialService.buildRemoteKubeconfigSetup(sessionKey, clusterId, null) : null;
+        Function<String, NodeCommandHelper.CommandResult> onlyKubectl = script -> proxyNodeId != null
+                ? nodeCommandHelper.runOnNode(proxyNodeId, kubeSetup + script, CHECK_TIMEOUT_MS)
+                : directKubectlRunner.runWithoutProbe(kubeconfig, cluster.getName(), script, CHECK_TIMEOUT_MS);
+        Function<String, NodeCommandHelper.CommandResult> onCluster = script -> proxyNodeId != null
+                ? onlyKubectl.apply(script)
+                : directKubectlRunner.run(kubeconfig, cluster.getName(), script, CHECK_TIMEOUT_MS);
 
-        items.add(runCheck(proxyNodeId, "kubectl_client", "kubectl 客户端", true,
-                kubeSetup + "kubectl version --client 2>&1 | head -n 3"));
+        items.add(runCheck(onlyKubectl, "kubectl_client", "kubectl 客户端", true,
+                "kubectl version --client 2>&1 | head -n 3"));
 
-        items.add(runCheck(proxyNodeId, "cluster_info", "集群连通 (cluster-info)", true,
-                kubeSetup + "kubectl cluster-info --request-timeout=15s 2>&1 | head -n 8"));
+        items.add(runCheck(onCluster, "cluster_info", "集群连通 (cluster-info)", true,
+                "kubectl cluster-info --request-timeout=15s 2>&1 | head -n 8"));
 
-        items.add(runCheck(proxyNodeId, "api_ready", "API Ready", false,
-                kubeSetup + "kubectl get --raw=/readyz --request-timeout=10s 2>&1"));
+        items.add(runCheck(onCluster, "api_ready", "API Ready", false,
+                "kubectl get --raw=/readyz --request-timeout=10s 2>&1"));
 
         boolean passed = items.stream()
                 .filter(item -> Boolean.TRUE.equals(item.getRequired()))
                 .allMatch(item -> Boolean.TRUE.equals(item.getPassed()));
         result.setPassed(passed);
+        String location = "（执行位置: " + (proxyNodeId == null ? "OpsFlow 本机" : result.getProxyNodeName()) + "）";
         result.setSummary(passed
-                ? "集群连通检测通过（代理: " + result.getProxyNodeName() + "）"
-                : "集群连通检测未通过（代理: " + result.getProxyNodeName() + "），请检查 kubeconfig 与网络");
+                ? "集群连通检测通过" + location
+                : "集群连通检测未通过" + location + "，请检查 kubeconfig 与网络"
+                    + (proxyNodeId == null ? "；OpsFlow 不能直接访问该集群时，可把连接方式改为「通过代理节点」" : ""));
         return result;
     }
 
-    private ClusterCheckItemDTO runCheck(Long proxyNodeId, String key, String name, boolean required, String command) {
+    private ClusterCheckItemDTO runCheck(Function<String, NodeCommandHelper.CommandResult> runner,
+                                         String key, String name, boolean required, String command) {
         ClusterCheckItemDTO item = new ClusterCheckItemDTO();
         item.setKey(key);
         item.setName(name);
         item.setRequired(required);
         try {
-            NodeCommandHelper.CommandResult cmd = nodeCommandHelper.runOnNode(proxyNodeId, command, CHECK_TIMEOUT_MS);
+            NodeCommandHelper.CommandResult cmd = runner.apply(command);
             String output = cmd.getOutput() != null ? cmd.getOutput().trim() : "";
             if (output.length() > 500) {
                 output = output.substring(0, 500) + "...";

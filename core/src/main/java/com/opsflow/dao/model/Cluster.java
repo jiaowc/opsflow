@@ -33,6 +33,17 @@ public class Cluster {
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long credentialId;
 
+    /**
+     * 连接方式：direct 直连，proxy 通过代理节点，空表示未设置（沿用流水线部署节点）。
+     * 改回未设置要写成 NULL，所以不跳过 null
+     */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private String connectMode;
+
+    /** 代理节点 ID，仅 connectMode=proxy 时有值；清空要写成 NULL */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Long proxyNodeId;
+
     private LocalDateTime createTime;
 
     private LocalDateTime updateTime;

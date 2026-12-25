@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.opsflow.integration.k8s.K8sClient;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.integration.pipeline.PipelineExecutionContext;
 import com.opsflow.integration.pipeline.step.StepExecutionResult;
@@ -67,8 +68,8 @@ class RollbackStepExecutorTest {
         results = new HashMap<>();
 
         when(nodeCommandHelper.describeDeployNode(any())).thenReturn("deploy-1");
-        // 默认没有部署节点（Mockito 对 Long 返回值默认给 0，这里要显式给 null）
-        when(nodeCommandHelper.resolveDeployNodeId(any())).thenReturn(null);
+        // 默认没有部署节点
+        when(nodeCommandHelper.resolveDeployTarget(any())).thenReturn(DeployTarget.of(null, null));
         when(nodeCommandHelper.runOnDeployNode(any(), anyString())).thenAnswer(invocation -> {
             commands.add(invocation.getArgument(1));
             NodeCommandHelper.CommandResult configured = results.get(commands.size() - 1);
@@ -91,7 +92,7 @@ class RollbackStepExecutorTest {
     }
 
     private void useDeployNode() {
-        when(nodeCommandHelper.resolveDeployNodeId(any())).thenReturn(5L);
+        when(nodeCommandHelper.resolveDeployTarget(any())).thenReturn(DeployTarget.of(null, 5L));
     }
 
     // ---------- 经部署节点 ----------

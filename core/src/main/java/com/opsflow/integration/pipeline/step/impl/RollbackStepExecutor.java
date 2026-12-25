@@ -2,6 +2,7 @@ package com.opsflow.integration.pipeline.step.impl;
 
 import com.opsflow.integration.k8s.K8sClient;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.integration.pipeline.StageLogHelper;
 import com.opsflow.integration.pipeline.PipelineExecutionContext;
@@ -72,9 +73,9 @@ public class RollbackStepExecutor implements StepExecutor {
             log.info("回滚 Deployment: {}/{} 到 {}", namespace, deployment, revisionDesc);
             StringBuilder logBuilder = new StringBuilder();
             StageLogHelper.append(logBuilder, context, "执行节点: " + nodeDesc + "\n");
-            if (nodeCommandHelper.resolveDeployNodeId(context) != null) {
-                String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                        context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+            DeployTarget target = nodeCommandHelper.resolveDeployTarget(context);
+            if (!target.isNone()) {
+                String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
                 StringBuilder command = new StringBuilder(kubeSetup);
                 command.append("kubectl -n ").append(NodeCommandHelper.shellQuote(namespace))
                     .append(" rollout undo ")

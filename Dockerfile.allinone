@@ -45,6 +45,14 @@ COPY --from=opsflow-jar opsflow.jar /build/app/target/opsflow.jar
 # hadolint ignore=DL3006
 FROM ${JAR_SOURCE} AS jar
 
+# ---------- kubectl ----------
+# 平台直连 K8s 集群时在本机执行 kubectl。版本和 sha256 写在 install-kubectl.sh 里，核对不过就构建失败
+# 在构建机本机架构上下载目标架构的文件，不走模拟
+FROM --platform=$BUILDPLATFORM eclipse-temurin:17-jre-jammy AS kubectl
+ARG TARGETARCH
+COPY scripts/docker/install-kubectl.sh /tmp/install-kubectl.sh
+RUN bash /tmp/install-kubectl.sh "${TARGETARCH}" /usr/local/bin/kubectl
+
 # ---------- jre ----------
 FROM eclipse-temurin:17-jre-jammy AS jre
 
@@ -86,6 +94,7 @@ ENV JAVA_HOME=/opt/java/openjdk \
     OPSFLOW_DEMO_DATA=true
 
 COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+COPY --from=kubectl /usr/local/bin/kubectl /usr/local/bin/kubectl
 
 WORKDIR /app
 

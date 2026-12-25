@@ -203,6 +203,11 @@ public class PipelineExecutionContext {
         private Long deployNodeId;
 
         /**
+         * 部署类命令在哪里执行（已算上集群的连接方式）；为空时只看 deployNodeId
+         */
+        private DeployTarget deployTarget;
+
+        /**
          * 节点ID（兼容旧字段）
          */
         private Long nodeId;

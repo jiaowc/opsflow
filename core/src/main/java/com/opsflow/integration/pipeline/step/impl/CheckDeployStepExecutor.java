@@ -2,6 +2,7 @@ package com.opsflow.integration.pipeline.step.impl;
 
 import com.opsflow.integration.k8s.K8sClient;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.integration.pipeline.PipelineExecutionContext;
 import com.opsflow.integration.pipeline.PipelineNodeKind;
@@ -77,9 +78,9 @@ public class CheckDeployStepExecutor implements StepExecutor {
             }
             context.emitLog(logBuilder.toString());
 
-            if (nodeCommandHelper.resolveDeployNodeId(context) != null) {
-                String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                        context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+            DeployTarget target = nodeCommandHelper.resolveDeployTarget(context);
+            if (!target.isNone()) {
+                String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
                 // rollout 失败时在同一次 SSH 会话里接着收集诊断信息（kubeconfig 只在本次会话内有效），最后仍以 rollout 的退出码结束
                 String command = kubeSetup
                     + "kubectl -n " + NodeCommandHelper.shellQuote(namespace)
@@ -100,7 +101,8 @@ public class CheckDeployStepExecutor implements StepExecutor {
                     + (cmdResult.isSuccess() ? " (成功)\n" : " (失败)\n"));
                 result.setLog(StageLogHelper.finalLog(context, logBuilder));
                 if (!cmdResult.isSuccess()) {
-                    result.setErrorMessage("部署未在 " + timeoutSeconds + " 秒内就绪: " + namespace + "/" + deployment
+                    result.setErrorMessage(cmdResult.isClusterUnreachable() ? cmdResult.getErrorMessage()
+                        : "部署未在 " + timeoutSeconds + " 秒内就绪: " + namespace + "/" + deployment
                         + "，Pod 状态和容器日志见本步骤日志");
                     return result;
                 }
