@@ -13,9 +13,12 @@ import com.opsflow.dao.model.BuildJob;
 import com.opsflow.dao.model.Env;
 import com.opsflow.dao.model.Pipeline;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
+import com.opsflow.integration.pipeline.DirectKubectlRunner;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.service.PipelineRunService;
 import com.opsflow.service.WorkloadInstanceService;
+import com.opsflow.service.impl.pipeline.DeployTargetResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -57,13 +60,20 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
     @Autowired
     private NodeCommandHelper nodeCommandHelper;
 
+    @Autowired
+    private DirectKubectlRunner directKubectlRunner;
+
+    @Autowired
+    private DeployTargetResolver deployTargetResolver;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private static final class Target {
         String namespace;
         String deployment;
         Long clusterId;
-        Long nodeId;
+        DeployTarget deployTarget;
+        String pipelineName;
         String envName;
     }
 
@@ -72,10 +82,10 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
         Target t = resolveTarget(jobId);
         String ns = NodeCommandHelper.shellQuote(t.namespace);
         String deploy = NodeCommandHelper.shellQuote("deployment/" + t.deployment);
-        String script = "D=$(kubectl -n " + ns + " get " + deploy + " -o json --request-timeout=15s 2>&1) || { echo \"$D\"; exit 1; }\n"
+        String script = "D=$(kubectl -n " + ns + " get " + deploy + " -o json --request-timeout=15s 2>&1) || { " + print("D") + "; exit 1; }\n"
                 + selectorScript(t)
-                + "P=$(kubectl -n " + ns + " get pods -l \"${SEL%,}\" -o json --request-timeout=15s 2>&1) || { echo \"$P\"; exit 1; }\n"
-                + "echo \"$D\"; echo '" + SPLIT + "'; echo \"$P\"\n";
+                + "P=$(kubectl -n " + ns + " get pods -l \"${SEL%,}\" -o json --request-timeout=15s 2>&1) || { " + print("P") + "; exit 1; }\n"
+                + print("D") + "; echo '" + SPLIT + "'; " + print("P") + "\n";
         String output = runKubectl(t, script, "instances");
 
         int idx = output.indexOf(SPLIT);
@@ -163,15 +173,8 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
         t.deployment = !isBlank(service.getK8sDeployment()) ? service.getK8sDeployment().trim() : service.getCode();
         t.namespace = !isBlank(params.path("k8sNamespace").asText(null))
                 ? params.path("k8sNamespace").asText().trim() : env.getK8sNamespace();
-        t.clusterId = env.getClusterId();
-        String overrideCluster = params.path("clusterId").asText(null);
-        if (!isBlank(overrideCluster)) {
-            try {
-                t.clusterId = Long.parseLong(overrideCluster.trim());
-            } catch (NumberFormatException ignore) {
-                // 非法值沿用环境默认集群
-            }
-        }
+        String buildParameters = latest != null ? latest.getBuildParameters() : null;
+        t.clusterId = deployTargetResolver.effectiveClusterId(env, buildParameters);
         if (isBlank(t.deployment)) {
             throw new BusinessException("服务未配置 K8s Deployment 名称");
         }
@@ -183,7 +186,8 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
         Long templateId = latest != null && latest.getPipelineTemplateId() != null
                 ? latest.getPipelineTemplateId() : job.getPipelineTemplateId();
         Pipeline pipeline = templateId != null ? pipelineMapper.selectById(templateId) : null;
-        t.nodeId = pipeline != null ? pipeline.getDeployNodeId() : null;
+        t.pipelineName = pipeline != null ? pipeline.getName() : null;
+        t.deployTarget = deployTargetResolver.resolveForDeployStep(env, buildParameters, pipeline);
         return t;
     }
 
@@ -210,6 +214,11 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
         }
     }
 
+    /** 原样输出 shell 变量。不能用 echo：官方镜像的 sh 是 dash，它的 echo 会把 JSON 里的 \n 变成真换行 */
+    private static String print(String variable) {
+        return "printf '%s\\n' \"$" + variable + "\"";
+    }
+
     /** 读取本服务 Deployment 的 matchLabels，写入 shell 变量 SEL（形如 a=1,b=2,） */
     private static String selectorScript(Target t) {
         String ns = NodeCommandHelper.shellQuote(t.namespace);
@@ -217,7 +226,7 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
         String selectorTpl = NodeCommandHelper.shellQuote(
                 "{{range $k, $v := .spec.selector.matchLabels}}{{$k}}={{$v}},{{end}}");
         return "SEL=$(kubectl -n " + ns + " get " + deploy + " -o go-template=" + selectorTpl
-                + " --request-timeout=15s 2>&1) || { echo \"$SEL\"; exit 1; }\n";
+                + " --request-timeout=15s 2>&1) || { " + print("SEL") + "; exit 1; }\n";
     }
 
     /**
@@ -230,32 +239,47 @@ public class WorkloadInstanceServiceImpl implements WorkloadInstanceService {
                 + "[ -n \"${SEL%,}\" ] || { echo " + NOT_OWNED + "; exit 3; }\n"
                 + "OWN=$(kubectl -n " + ns + " get pods -l \"${SEL%,}\" --field-selector "
                 + NodeCommandHelper.shellQuote("metadata.name=" + podName)
-                + " -o name --request-timeout=15s 2>&1) || { echo \"$OWN\"; exit 1; }\n"
+                + " -o name --request-timeout=15s 2>&1) || { " + print("OWN") + "; exit 1; }\n"
                 // 查不到时 kubectl 退出码为 0，并把「No resources found」写到 stderr（已并入 OWN），所以按 pod/ 前缀判断
                 + "case \"$OWN\" in pod/*) ;; *) echo " + NOT_OWNED + "; exit 3;; esac\n";
     }
 
     private String runKubectl(Target t, String script, String purpose) {
         String sessionKey = "instance-" + purpose + "-" + UUID.randomUUID().toString().substring(0, 8);
-        String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(sessionKey, t.clusterId, null);
-        if (kubeSetup.isEmpty()) {
-            throw new BusinessException("环境所属集群未关联有效的 Kubeconfig");
-        }
-        // kubeSetup 已自带 umask 077 与 trap 清理
-        String command = kubeSetup + script;
-        NodeCommandHelper.CommandResult result = nodeCommandHelper.runOnNode(t.nodeId, command, COMMAND_TIMEOUT_MS);
+        NodeCommandHelper.CommandResult result = execute(t, script, sessionKey);
         String output = result.getOutput() != null ? result.getOutput().trim() : "";
         if (output.startsWith(NOT_OWNED)) {
             throw new BusinessException(NOT_OWNED_MESSAGE);
         }
         if (!result.isSuccess()) {
-            String message = output.isEmpty() ? result.getErrorMessage() : output;
+            String message = output.isEmpty() || result.isClusterUnreachable() ? result.getErrorMessage() : output;
             if (message != null && message.length() > 500) {
                 message = message.substring(0, 500) + "...";
             }
             throw new BusinessException("查询集群失败: " + (message != null ? message : "命令执行失败"));
         }
         return output;
+    }
+
+    private NodeCommandHelper.CommandResult execute(Target t, String script, String sessionKey) {
+        DeployTarget target = t.deployTarget;
+        if (target.isNone() && target.isClusterManaged()) {
+            throw new BusinessException(NodeCommandHelper.missingDeployTargetMessage(t.pipelineName, target));
+        }
+        // 集群设置了连接方式时只用它自己的 kubeconfig；没设置的保持原来的取值
+        String kubeconfig = target.isClusterManaged()
+                ? k8sCredentialService.requireClusterKubeconfig(target.getClusterId(), target.getClusterName())
+                : k8sCredentialService.resolveKubeconfigContent(t.clusterId, null);
+        if (isBlank(kubeconfig)) {
+            throw new BusinessException("环境所属集群未关联有效的 Kubeconfig");
+        }
+        if (target.getNodeId() == null) {
+            // 直连，或没设置连接方式、流水线也没选部署节点（一直是在 OpsFlow 本机查询）
+            return directKubectlRunner.run(kubeconfig, target.getClusterName(), script, COMMAND_TIMEOUT_MS);
+        }
+        // buildRemoteKubeconfigSetup 已自带 umask 077 与 trap 清理
+        return nodeCommandHelper.runOnNode(target.getNodeId(),
+                k8sCredentialService.buildRemoteKubeconfigSetup(sessionKey, t.clusterId, null) + script, COMMAND_TIMEOUT_MS);
     }
 
     private JsonNode readJson(String text) {

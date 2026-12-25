@@ -47,13 +47,10 @@ async function setup(page) {
     })()`);
 }
 
-/** 步骤以外的必填项：选一个构建节点和部署节点（与本用例无关，只为让保存走到发请求） */
+/** 步骤以外的必填项：选一个构建节点（与本用例无关，只为让保存走到发请求） */
 const fillNodes = (page, formId) => page.eval(`(() => {
     const form = document.getElementById(${JSON.stringify(formId)});
     form.querySelector('#pipelineBuildNodeIdsInput').value = '1';
-    const deploy = form.querySelector('[name="deployNodeId"]');
-    deploy.insertAdjacentHTML('beforeend', '<option value="2">node-2</option>');
-    deploy.value = '2';
     return true;
 })()`);
 

@@ -49,7 +49,7 @@ java -jar app/target/opsflow.jar         # 在项目根目录执行
 
 | 变量 | 说明 |
 |------|------|
-| `OPSFLOW_PIPELINE_ALLOW_LOCAL_EXECUTION` | 对应 `opsflow.pipeline.allow-local-execution`。流水线模版没选构建 / 部署节点时是否在 OpsFlow 本机执行，默认 `false`：步骤直接失败并提示去模版里选节点；设为 `true` 时构建命令在本机执行，部署类步骤用最新一条 K8s 组件从平台直连集群 |
+| `OPSFLOW_PIPELINE_ALLOW_LOCAL_EXECUTION` | 对应 `opsflow.pipeline.allow-local-execution`。流水线模版没选构建 / 部署节点时是否在 OpsFlow 本机执行，默认 `false`：步骤直接失败并提示去模版里选节点；设为 `true` 时构建命令在本机执行，部署类步骤用最新一条 K8s 组件从平台直连集群。集群设置了连接方式（直连 / 通过代理节点）时，部署类步骤按连接方式执行，不受它影响 |
 | `OPSFLOW_PIPELINE_STEP_DEFAULT_TIMEOUT_SECONDS` | 对应 `opsflow.pipeline.step-default-timeout-seconds`。步骤没填超时时用的默认超时（秒），默认 `3600`（1 小时）：新建步骤定义时超时留空就按它保存，步骤定义里没有超时的也按它执行。已填了超时的步骤（步骤定义或流水线模版里覆盖的）按填的值，不受影响；小于 1 时按 3600 |
 
 ## 外部登录（OIDC）

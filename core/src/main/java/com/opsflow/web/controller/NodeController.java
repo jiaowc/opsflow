@@ -98,7 +98,8 @@ public class NodeController {
         return toDto(node);
     }
 
-    @RequiresPermission({"node:view", "node:manage", "pipeline:view", "pipeline:run"})
+    // cluster:manage：编辑集群时要选代理节点
+    @RequiresPermission({"node:view", "node:manage", "pipeline:view", "pipeline:run", "cluster:manage"})
     @GetMapping("/list")
     public List<BuildNodeDTO> listNodes(@RequestParam(required = false) String nodeType) {
         QueryWrapper<BuildNode> wrapper = new QueryWrapper<>();
@@ -287,7 +288,7 @@ public class NodeController {
 
     private BuildNodeDTO toDto(BuildNode node) {
         BuildNodeDTO dto = new BuildNodeDTO();
-        // 密码 / 私钥 / 私钥口令一律不回传前端（列表接口 pipeline:view 也能访问）
+        // 密码 / 私钥 / 私钥口令一律不回传前端（列表接口 pipeline:view、cluster:manage 也能访问）
         BeanUtils.copyProperties(node, dto, "password", "privateKey", "privateKeyPassphrase");
         dto.setHasPassword(node.getPassword() != null && !node.getPassword().isEmpty());
         dto.setHasPrivateKey(node.getPrivateKey() != null && !node.getPrivateKey().trim().isEmpty());

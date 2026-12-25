@@ -379,4 +379,16 @@ class DbMigrationFilesTest {
         assertEquals(Arrays.asList("backend-pipeline", "deploy-pipeline", "lib-pipeline", "frontend-pipeline"), names,
                 "默认流水线 4 条；与 backend-pipeline 完全相同的 service-pipeline 已去掉");
     }
+
+    // ---------- V3 集群连接方式 ----------
+
+    /** 已有集群升级后保持「未设置」：两列可空、没有默认值，迁移也不改已有数据 */
+    @Test
+    void clusterConnectModeColumnsAreNullableAndLeaveExistingRowsUnset() throws Exception {
+        assertTrue(migrations().containsKey(3), "缺少 V3 迁移");
+        String sql = read(migrations().get(3));
+        assertTrue(Pattern.compile("ADD COLUMN `connect_mode` varchar\\(20\\)[^,]* DEFAULT NULL").matcher(sql).find(), sql);
+        assertTrue(Pattern.compile("ADD COLUMN `proxy_node_id` bigint DEFAULT NULL").matcher(sql).find(), sql);
+        assertFalse(sql.contains("UPDATE "), sql);
+    }
 }

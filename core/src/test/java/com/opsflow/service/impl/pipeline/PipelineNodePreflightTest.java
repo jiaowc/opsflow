@@ -44,6 +44,7 @@ class PipelineNodePreflightTest {
                 new CheckoutStepExecutor(), new DeployStepExecutor(), new NotifyStepExecutor());
         ReflectionTestUtils.setField(preflight, "stepExecutors", executors);
         support = MockInjector.field(preflight, "support");
+        ReflectionTestUtils.setField(preflight, "deployTargetResolver", MockInjector.inject(new DeployTargetResolver()));
         PipelineStepResolveService resolve = MockInjector.field(preflight, "pipelineStepResolveService");
         when(resolve.resolveSteps(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -68,7 +69,7 @@ class PipelineNodePreflightTest {
     void missingBuildNodeIsRejectedWithTemplateName() throws Exception {
         steps(step("checkout"), step("notify"));
 
-        BusinessException e = assertThrows(BusinessException.class, () -> preflight.assertNodesSelected(pipeline));
+        BusinessException e = assertThrows(BusinessException.class, () -> preflight.assertNodesSelected(pipeline, null, null));
 
         assertEquals("流水线模版「backend-pipeline」没有选择构建节点，不会在平台本机执行。"
                 + "请到「CI/CD 配置 → 流水线模版」编辑该模版，选择构建节点后重试", e.getMessage());
@@ -79,7 +80,7 @@ class PipelineNodePreflightTest {
         pipeline.setBuildNodeIds("3");
         steps(step("checkout"), step("deploy"));
 
-        BusinessException e = assertThrows(BusinessException.class, () -> preflight.assertNodesSelected(pipeline));
+        BusinessException e = assertThrows(BusinessException.class, () -> preflight.assertNodesSelected(pipeline, null, null));
 
         assertEquals(true, e.getMessage().contains("没有选择部署节点"), e.getMessage());
     }
@@ -90,7 +91,7 @@ class PipelineNodePreflightTest {
         pipeline.setDeployNodeId(5L);
         steps(step("checkout"), step("deploy"), step("notify"));
 
-        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline));
+        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline, null, null));
     }
 
     @Test
@@ -100,7 +101,7 @@ class PipelineNodePreflightTest {
         checkout.setNodeId(7L);
         steps(checkout);
 
-        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline));
+        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline, null, null));
     }
 
     @Test
@@ -109,7 +110,7 @@ class PipelineNodePreflightTest {
         checkout.setEnabled(false);
         steps(checkout, step("notify"));
 
-        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline));
+        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline, null, null));
     }
 
     @Test
@@ -117,6 +118,6 @@ class PipelineNodePreflightTest {
         nodeCommandHelper.setAllowLocalExecution(true);
         steps(step("checkout"), step("deploy"));
 
-        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline));
+        assertDoesNotThrow(() -> preflight.assertNodesSelected(pipeline, null, null));
     }
 }

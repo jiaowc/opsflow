@@ -160,7 +160,7 @@ public class BuildServiceImpl implements BuildService {
         }
         // 模版缺构建 / 部署节点时直接提示，不生成构建记录；只保存不运行时先不查，点「运行」时再查
         if (runNow) {
-            pipelineNodePreflight.assertNodesSelected(pipeline);
+            pipelineNodePreflight.assertNodesSelected(pipeline, env, null);
         }
         
         // 3. 创建构建任务记录

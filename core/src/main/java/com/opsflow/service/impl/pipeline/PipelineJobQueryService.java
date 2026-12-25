@@ -81,6 +81,9 @@ public class PipelineJobQueryService {
     private BuildNodeSelector nodeSelector;
 
     @Autowired
+    private DeployTargetResolver deployTargetResolver;
+
+    @Autowired
     private PipelineRollbackService rollbackService;
 
     @Autowired
@@ -368,7 +371,8 @@ public class PipelineJobQueryService {
             if (pipeline != null) {
                 dto.setPipelineTemplateName(pipeline.getName());
                 dto.setBuildNodeDisplay(resolveNodeDisplay(nodeSelector.firstBuildNodeId(pipeline)));
-                dto.setDeployNodeDisplay(resolveNodeDisplay(pipeline.getDeployNodeId()));
+                dto.setDeployNodeDisplay(deployTargetResolver.display(
+                        env, latestBuild.getBuildParameters(), pipeline, this::resolveNodeDisplay));
             }
         }
 
@@ -458,7 +462,9 @@ public class PipelineJobQueryService {
             buildNode = pipeline != null ? resolveNodeDisplay(nodeSelector.firstBuildNodeId(pipeline)) : "本机";
         }
         if (deployNode == null || deployNode.isEmpty()) {
-            deployNode = pipeline != null ? resolveNodeDisplay(pipeline.getDeployNodeId()) : "本机";
+            deployNode = pipeline != null ? deployTargetResolver.display(
+                    job.getEnvId() != null ? envMapper.selectById(job.getEnvId()) : null,
+                    job.getBuildParameters(), pipeline, this::resolveNodeDisplay) : "本机";
         }
 
         dto.setBuildNodeDisplay(buildNode);

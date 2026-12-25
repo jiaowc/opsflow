@@ -51,10 +51,11 @@ OpsFlow 采用 Open Core 模式：社区版提供完整可用的 CI/CD 核心，
 
 | 系列 | 首个版本 | 最新版本 | 状态 |
 | --- | --- | --- | --- |
-| 1.0 | 1.0.0（2026-12-23） | 1.0.0 | 维护中（当前版本） |
+| 1.1 | 1.1.0（2026-12-25） | 1.1.0 | 维护中（当前版本） |
+| 1.0 | 1.0.0（2026-12-23） | 1.0.0 | 已停止维护，请升级到 1.1 |
 
-- 只修 bug 升末位（1.0.1、1.0.2…），加新功能或有不兼容改动升中位（1.1.0）；只维护最新版本，旧版本发现的问题在新版本里修复，请升级到最新版本。
-- 镜像标签：`1.0` 跟随 1.0 系列的最新修复版，`1.0.0` 固定不变，`latest` 是最新版本。正式环境用 `1.0` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
+- 只修 bug 升末位（1.1.1、1.1.2…），加新功能或有不兼容改动升中位（1.2.0）；只维护最新版本，旧版本发现的问题在新版本里修复，请升级到最新版本。
+- 镜像标签：`1.1` 跟随 1.1 系列的最新修复版，`1.1.0` 固定不变，`latest` 是最新版本。正式环境用 `1.1` 或固定版本，选法见 [部署文档「镜像标签」](docs/deployment/DEPLOYMENT.md#镜像标签)。
 - 各版本的变化见 [Releases](https://github.com/jiaowc/opsflow/releases) 和 [升级说明](docs/UPGRADE.md)；最新代码在 `main` 分支，各版本用 tag `vX.Y.Z` 标记。
 
 ## 技术栈
@@ -92,7 +93,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 -v opsflow-allinone-data:/dat
 # 首次启动约 1 分钟，打开 http://localhost:8080
 ```
 
-`latest` 是最新发布版，正式环境请用系列标签 `1.0` 或固定版本，见上面的「支持的版本」。
+`latest` 是最新发布版，正式环境请用系列标签 `1.1` 或固定版本，见上面的「支持的版本」。
 
 镜像支持 `linux/amd64` 和 `linux/arm64`。拉取不了 ghcr.io 时可以从源码自己构建：`docker build -f Dockerfile.allinone --build-arg OPSFLOW_VERSION="$(cat VERSION)" -t ghcr.io/jiaowc/opsflow-allinone:"$(cat VERSION)" .`
 
@@ -115,7 +116,7 @@ docker run -d --name opsflow-allinone -p 8080:8080 -v opsflow-allinone-data:/dat
 jar 包和 docker 单服务只改 `config/application.yml` 里的数据库连接，然后用脚本启停：
 
 ```bash
-tar xzf opsflow-1.0.0.tar.gz && cd opsflow-1.0.0
+tar xzf opsflow-1.1.0.tar.gz && cd opsflow-1.1.0
 vi config/application.yml && chmod 600 config/application.yml   # 改库地址、账号、密码
 ./opsflow.sh start                     # 另有 stop / restart / status；会自动建好 data/、logs/
 ```
@@ -123,7 +124,7 @@ vi config/application.yml && chmod 600 config/application.yml   # 改库地址�
 docker-compose 一体：
 
 ```bash
-tar xzf opsflow-compose-1.0.0.tar.gz && cd opsflow-compose-1.0.0
+tar xzf opsflow-compose-1.1.0.tar.gz && cd opsflow-compose-1.1.0
 cp env.example .env && vi .env           # 改两个数据库密码
 docker compose up -d
 ```

@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: 版本号一致性（scripts/dev/check-version.sh）
         run: bash scripts/dev/check-version.sh
-      - name: 镜像运行层装了 git（scripts/dev/check-image-git.sh）
+      - name: 镜像运行层装了 git、kubectl（scripts/dev/check-image-git.sh）
         run: bash scripts/dev/check-image-git.sh
       - name: 自带 MySQL 的版本和启动参数（scripts/dev/check-mysql.sh）
         run: bash scripts/dev/check-mysql.sh

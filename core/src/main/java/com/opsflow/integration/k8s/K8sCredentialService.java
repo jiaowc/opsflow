@@ -1,6 +1,7 @@
 package com.opsflow.integration.k8s;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.opsflow.common.exception.BusinessException;
 import com.opsflow.dao.mapper.ClusterMapper;
 import com.opsflow.dao.mapper.ComponentMapper;
 import com.opsflow.dao.mapper.CredentialMapper;
@@ -69,7 +70,21 @@ public class K8sCredentialService {
         return resolveFromComponent(componentId);
     }
 
-    private String resolveFromCluster(Long clusterId) {
+    /**
+     * 只取集群自己关联的 kubeconfig，取不到时报错，不改用 K8s 组件
+     */
+    public String requireClusterKubeconfig(Long clusterId, String clusterName) {
+        String content = resolveFromCluster(clusterId);
+        if (content == null || content.trim().isEmpty()) {
+            throw new BusinessException("集群「" + (clusterName != null ? clusterName : clusterId)
+                    + "」没有可用的 Kubeconfig 凭据（未关联、已禁用或内容为空），不会改用其他 kubeconfig。"
+                    + "请到「集群管理」关联后重试");
+        }
+        return content;
+    }
+
+    /** 集群自己关联的 kubeconfig，没有时返回 null */
+    public String resolveFromCluster(Long clusterId) {
         if (clusterId == null) {
             return null;
         }

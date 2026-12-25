@@ -115,7 +115,7 @@ public class PipelineRebuildService {
                 ? pipelineMapper.selectById(configSource.getPipelineTemplateId()) : null);
         // 点「运行」时模版缺节点直接提示；推送触发照常生成记录，执行时失败并在记录里写明原因
         if (trigger == ProdDeployPolicy.Trigger.REBUILD) {
-            pipelineNodePreflight.assertNodesSelected(pipeline);
+            pipelineNodePreflight.assertNodesSelected(pipeline, env, configSource.getBuildParameters());
         }
 
         // 新建时选了「只保存不运行」的任务：在这条「未运行」记录上开始，不再另建一条空记录
@@ -158,9 +158,13 @@ public class PipelineRebuildService {
     /**
      * 第一次运行「未运行」的任务：只有状态仍是 CREATED 时改成 BUILDING（同时点两次只有一次生效），然后照常执行。
      * creatorId 为 null 时沿用创建人；有值时记成这次点「运行」的人。
+     * <p>运行前编辑过的分支 / Tag 只记在 nextBranch / nextGitType，执行读的是 branch / gitType，
+     * 所以这里按任务当前配置一并写入，和普通重跑新建记录时取值一致。</p>
      */
     private BuildResponse startCreatedJob(BuildJob job, Long creatorId, String creatorName) {
         BuildJob update = new BuildJob();
+        update.setBranch(support.configuredBranch(job));
+        update.setGitType(support.configuredGitType(job));
         update.setStatus(BuildStatus.BUILDING);
         update.setStartTime(LocalDateTime.now());
         if (creatorId != null || creatorName != null) {

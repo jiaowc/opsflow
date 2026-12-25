@@ -34,13 +34,14 @@ class PipelineRebuildCreatedJobTest {
     private BuildJobMapper buildJobMapper;
     private PipelineJobRunner runner;
     private BuildJob created;
+    private PipelineJobSupport support;
 
     @BeforeEach
     void setUp() {
         rebuild = MockInjector.inject(new PipelineRebuildService());
         buildJobMapper = MockInjector.field(rebuild, "buildJobMapper");
         runner = MockInjector.field(rebuild, "runner");
-        PipelineJobSupport support = MockInjector.field(rebuild, "support");
+        support = MockInjector.field(rebuild, "support");
 
         created = new BuildJob();
         created.setId(40L);
@@ -49,6 +50,7 @@ class PipelineRebuildCreatedJobTest {
         created.setServiceId(1L);
         created.setEnvId(10L);
         created.setBranch("main");
+        created.setGitType("branch");
         created.setPipelineTemplateId(5L);
         created.setStatus(BuildStatus.CREATED);
         created.setBuildParameters("{\"creatorUsername\":\"alice\"}");
@@ -57,6 +59,9 @@ class PipelineRebuildCreatedJobTest {
         when(support.resolveLatestJobInGroup(any(BuildJob.class))).thenReturn(created);
         when(support.getCurrentUserId()).thenReturn(7L);
         when(support.getCurrentUsername()).thenReturn("bob");
+        // 没改过时，任务当前配置就是创建时的值
+        when(support.configuredBranch(created)).thenReturn("main");
+        when(support.configuredGitType(created)).thenReturn("branch");
 
         Pipeline pipeline = new Pipeline();
         pipeline.setId(5L);
@@ -102,5 +107,71 @@ class PipelineRebuildCreatedJobTest {
         assertTrue(e.getMessage().contains("构建中"), e.getMessage());
         verify(runner, never()).launchJob(any());
         verify(buildJobMapper, never()).insert(any(BuildJob.class));
+    }
+
+    /** 第一次运行时写进这条记录的值（执行时读的是 branch / gitType） */
+    @SuppressWarnings("unchecked")
+    private BuildJob firstRunUpdate(Runnable run) {
+        when(buildJobMapper.update(any(BuildJob.class), any(Wrapper.class))).thenReturn(1);
+        run.run();
+        ArgumentCaptor<BuildJob> update = ArgumentCaptor.forClass(BuildJob.class);
+        ArgumentCaptor<Wrapper<BuildJob>> where = ArgumentCaptor.forClass(Wrapper.class);
+        verify(buildJobMapper).update(update.capture(), where.capture());
+        String sql = where.getValue().getSqlSegment();
+        assertTrue(sql.contains("status"), "仍只在 CREATED 时更新: " + sql);
+        verify(buildJobMapper, never()).insert(any(BuildJob.class));
+        verify(runner).launchJob(40L);
+        return update.getValue();
+    }
+
+    /** 用户反馈的场景：创建时 Tag v3.6.9，未运行前改成 v3.6.6，第一次运行要用 v3.6.6 */
+    @Test
+    void editedTagIsUsedOnFirstRun() {
+        created.setBranch("v3.6.9");
+        created.setGitType("tag");
+        created.setNextBranch("v3.6.6");
+        created.setNextGitType("tag");
+        when(support.configuredBranch(created)).thenReturn("v3.6.6");
+        when(support.configuredGitType(created)).thenReturn("tag");
+
+        BuildJob update = firstRunUpdate(() -> rebuild.rebuildPipelineJob(40L));
+
+        assertEquals("v3.6.6", update.getBranch());
+        assertEquals("tag", update.getGitType());
+    }
+
+    @Test
+    void branchChangedToTagAlsoChangesGitTypeOnFirstRun() {
+        created.setNextBranch("v1.2.0");
+        created.setNextGitType("tag");
+        when(support.configuredBranch(created)).thenReturn("v1.2.0");
+        when(support.configuredGitType(created)).thenReturn("tag");
+
+        BuildJob update = firstRunUpdate(() -> rebuild.rebuildPipelineJob(40L));
+
+        assertEquals("v1.2.0", update.getBranch());
+        assertEquals("tag", update.getGitType());
+    }
+
+    @Test
+    void unchangedJobKeepsItsBranchOnFirstRun() {
+        BuildJob update = firstRunUpdate(() -> rebuild.rebuildPipelineJob(40L));
+
+        assertEquals("main", update.getBranch());
+        assertEquals("branch", update.getGitType());
+    }
+
+    /** 推送触发的第一次运行走同一路径，同样用改后的值 */
+    @Test
+    void webhookFirstRunUsesEditedTagToo() {
+        created.setNextBranch("v3.6.6");
+        created.setNextGitType("tag");
+        when(support.configuredBranch(created)).thenReturn("v3.6.6");
+        when(support.configuredGitType(created)).thenReturn("tag");
+
+        BuildJob update = firstRunUpdate(() -> rebuild.rebuildForWebhook(40L, "webhook"));
+
+        assertEquals("v3.6.6", update.getBranch());
+        assertEquals("tag", update.getGitType());
     }
 }

@@ -52,7 +52,8 @@ opsflow:
     # 同时执行的流水线任务上限，超出的任务排队（界面显示「排队中」）
     max-concurrent-jobs: 10
     # 流水线模版没选构建 / 部署节点时：false（默认）步骤直接失败并提示去模版里选节点；
-    # true 时在平台本机执行命令（部署类步骤用最新一条 K8s 组件从平台直连集群）
+    # true 时在平台本机执行命令（部署类步骤用最新一条 K8s 组件从平台直连集群）；
+    # 集群设置了连接方式时，部署类步骤按连接方式执行，不受它影响
     allow-local-execution: ${OPSFLOW_PIPELINE_ALLOW_LOCAL_EXECUTION:false}
     # 步骤没填超时时用的默认超时（秒）：新建步骤定义没填超时按它保存；已填了超时的步骤不受影响
     step-default-timeout-seconds: ${OPSFLOW_PIPELINE_STEP_DEFAULT_TIMEOUT_SECONDS:3600}

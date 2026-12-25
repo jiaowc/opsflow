@@ -2,6 +2,7 @@ package com.opsflow.integration.pipeline.step.impl;
 
 import com.opsflow.integration.k8s.K8sClient;
 import com.opsflow.integration.k8s.K8sCredentialService;
+import com.opsflow.integration.pipeline.DeployTarget;
 import com.opsflow.integration.pipeline.NodeCommandHelper;
 import com.opsflow.integration.pipeline.StageLogHelper;
 import com.opsflow.integration.pipeline.PipelineExecutionContext;
@@ -54,7 +55,8 @@ public class DeployStepExecutor implements StepExecutor {
      *       无渲染产物则跳过 apply，仅更新镜像；</li>
      *   <li><b>镜像更新</b>：{@code kubectl set image deployment/xxx container=imageFullName}
      *       或本机 K8sClient；</li>
-     *   <li>若配置了 {@code deployScript} 且在远程部署节点执行，追加运行该脚本。</li>
+     *   <li>若配置了 {@code deployScript} 且在部署节点执行，追加运行该脚本；
+     *       集群直连时不允许配置，开始就失败（脚本会跑在 OpsFlow 所在机器上）。</li>
      * </ol>
      * <p><b>失败条件</b>：imageFullName/namespace/deployment 为空；kubectl apply 非零退出；
      * set image 失败；deployScript 失败；任意异常。失败时写入 log 与带 namespace 提示的 errorMessage。</p>
@@ -90,6 +92,16 @@ public class DeployStepExecutor implements StepExecutor {
                 return result;
             }
 
+            DeployTarget target = nodeCommandHelper.resolveDeployTarget(context);
+            String deployScript = stepParams.get("deployScript");
+            boolean hasDeployScript = deployScript != null && !deployScript.trim().isEmpty();
+            if (target.isDirect() && hasDeployScript) {
+                result.setErrorMessage("集群「" + target.getClusterName() + "」是直连，不能运行「额外部署脚本」"
+                        + "（会在 OpsFlow 所在机器上执行任意命令），本次没有部署。"
+                        + "请在「集群管理」把该集群的连接方式改为「通过代理节点」，或去掉部署步骤里的额外部署脚本");
+                return result;
+            }
+
             String containerName = context.getService().getCode();
             String nodeDesc = nodeCommandHelper.describeDeployNode(context);
             logBuilder.append("执行节点: ").append(nodeDesc).append('\n');
@@ -99,7 +111,7 @@ public class DeployStepExecutor implements StepExecutor {
             logBuilder.append("镜像: ").append(imageFullName).append('\n');
             context.emitLog(logBuilder.toString());
 
-            String applyLog = applyRenderedManifests(stepParams, context, namespace);
+            String applyLog = applyRenderedManifests(stepParams, context, namespace, target);
             if (applyLog != null) {
                 logBuilder.append(applyLog);
             } else {
@@ -109,9 +121,8 @@ public class DeployStepExecutor implements StepExecutor {
             log.info("开始部署到K8s: namespace={}, deployment={}, image={}, container={}",
                     namespace, deployment, imageFullName, containerName);
 
-            if (nodeCommandHelper.resolveDeployNodeId(context) != null) {
-                String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                        context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+            if (!target.isNone()) {
+                String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
                 String command = kubeSetup
                         + "kubectl -n " + NodeCommandHelper.shellQuote(namespace)
                         + " set image " + NodeCommandHelper.shellQuote("deployment/" + deployment)
@@ -130,11 +141,8 @@ public class DeployStepExecutor implements StepExecutor {
                         String.format("已触发部署: %s/%s -> %s\n", namespace, deployment, imageFullName));
             }
 
-            String deployScript = stepParams.get("deployScript");
-            if (deployScript != null && !deployScript.trim().isEmpty()
-                    && nodeCommandHelper.resolveDeployNodeId(context) != null) {
-                String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                        context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+            if (hasDeployScript && !target.isNone()) {
+                String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
                 NodeCommandHelper.CommandResult scriptResult = nodeCommandHelper.runOnDeployNode(context, kubeSetup + deployScript);
                 appendCmdOutput(logBuilder, context, scriptResult);
                 if (!scriptResult.isSuccess()) {
@@ -164,7 +172,7 @@ public class DeployStepExecutor implements StepExecutor {
      * 应用「渲染模版」步骤产出的 YAML（优先 renderedManifests，其次 manifestDir）
      */
     private String applyRenderedManifests(Map<String, String> stepParams, PipelineExecutionContext context,
-                                          String namespace) throws Exception {
+                                          String namespace, DeployTarget target) throws Exception {
         List<String> files = resolveManifestFiles(stepParams, context);
         if (files.isEmpty()) {
             return null;
@@ -176,12 +184,10 @@ public class DeployStepExecutor implements StepExecutor {
         for (String path : files) {
             yamls.add(readManifestContent(path, context));
         }
-        boolean onDeployNode = nodeCommandHelper.resolveDeployNodeId(context) != null;
-        checkImagePullSecrets(logBuilder, context, namespace, yamls, onDeployNode);
+        checkImagePullSecrets(logBuilder, context, namespace, yamls, target);
 
-        if (onDeployNode) {
-            String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                        context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+        if (!target.isNone()) {
+            String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
             StringBuilder applyCmd = new StringBuilder(kubeSetup);
             for (String yaml : yamls) {
                 applyCmd.append(NodeCommandHelper.heredoc(
@@ -220,7 +226,7 @@ public class DeployStepExecutor implements StepExecutor {
      * 清单里没有 imagePullSecrets 就跳过；检查本身出任何错都不影响部署。
      */
     private void checkImagePullSecrets(StringBuilder logBuilder, PipelineExecutionContext context, String namespace,
-                                       List<String> yamls, boolean onDeployNode) {
+                                       List<String> yamls, DeployTarget target) {
         java.util.Set<String> names;
         try {
             names = ImagePullSecretPrecheck.findNames(yamls);
@@ -236,9 +242,8 @@ public class DeployStepExecutor implements StepExecutor {
         String error = null;
         if (!checkable.isEmpty()) {
             try {
-                if (onDeployNode) {
-                    String kubeSetup = k8sCredentialService.buildRemoteKubeconfigSetup(context.getExecutionId(),
-                            context.getEnvironment() != null ? context.getEnvironment().getClusterId() : null, null);
+                if (!target.isNone()) {
+                    String kubeSetup = DeployKubeconfig.setup(k8sCredentialService, target, context);
                     // 只取回输出整理成提示，不把 kubectl 原始输出直接写进日志
                     NodeCommandHelper.CommandResult result = nodeCommandHelper.captureOnDeployNode(context,
                             kubeSetup + ImagePullSecretPrecheck.buildCommand(namespace, checkable));
@@ -283,7 +288,8 @@ public class DeployStepExecutor implements StepExecutor {
 
     private String buildKubectlFailureMessage(String prefix, String namespace,
                                               NodeCommandHelper.CommandResult cmdResult) {
-        String detail = firstNonBlank(cmdResult.getOutput(), cmdResult.getErrorMessage());
+        String detail = cmdResult.isClusterUnreachable() ? cmdResult.getErrorMessage()
+                : firstNonBlank(cmdResult.getOutput(), cmdResult.getErrorMessage());
         detail = trimOutput(detail);
         StringBuilder msg = new StringBuilder();
         msg.append(prefix).append(" [namespace=").append(namespace).append("]");

@@ -415,17 +415,18 @@
                                 <tr>
                                     <th data-i18n="clusters.form.name">集群名称</th>
                                     <th class="col-truncate" data-i18n="clusters.form.server">集群地址</th>
-                                    <th>Kubeconfig</th>
-                                    <th class="col-wrap" data-i18n="clusters.table.linkedEnvs">关联环境</th>
+                                    <th class="col-truncate">Kubeconfig</th>
+                                    <th data-i18n="clusters.connect.mode">连接方式</th>
+                                    <th class="col-wrap" style="min-width: 120px;" data-i18n="clusters.table.linkedEnvs">关联环境</th>
                                     <th data-i18n="clusters.table.envCount">环境数</th>
                                     <th data-i18n="common.status">状态</th>
-                                    <th class="col-wrap" data-i18n="clusters.form.description">说明</th>
+                                    <th class="col-wrap" style="min-width: 120px;" data-i18n="clusters.form.description">说明</th>
                                     <th class="col-actions" data-i18n="common.actions">操作</th>
                                 </tr>
                             </thead>
                             <tbody id="clusterList">
                                 <tr>
-                                    <td colspan="8" style="text-align: center; padding: 40px; color: var(--text-4);" data-i18n="clusters.loading">正在加载集群信息...</td>
+                                    <td colspan="9" style="text-align: center; padding: 40px; color: var(--text-4);" data-i18n="clusters.loading">正在加载集群信息...</td>
                                 </tr>
                             </tbody>
                         </table>

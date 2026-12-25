@@ -127,7 +127,7 @@ class BuildServiceImplProdDeployTest {
     void startBuildIsRejectedWhenTemplateMissesNodes() {
         loginWith("pipeline:run");
         doThrow(new BusinessException("流水线模版「backend-pipeline」没有选择构建节点"))
-                .when(preflight).assertNodesSelected(any());
+                .when(preflight).assertNodesSelected(any(), any(), any());
 
         BusinessException e = assertThrows(BusinessException.class, () -> service.startBuild(request(10L)));
 
